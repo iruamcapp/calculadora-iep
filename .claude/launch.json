@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app-iep",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/servidor.js"],
+      "port": 8080
+    }
+  ]
+}
