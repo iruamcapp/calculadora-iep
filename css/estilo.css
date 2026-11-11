@@ -218,3 +218,85 @@ details.mais[open] summary { margin-bottom: 12px; }
 details.mais .miolo { overflow: hidden; }
 textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); resize: vertical; }
 textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+
+/* ---------- Aba Estatísticas ---------- */
+/* Cores dos gráficos conferidas para daltonismo (azul x laranja); a palavra "melhor"/"pior" vai sempre junto. */
+:root { --g-melhor: #1565c0; --g-pior: #c2410c; --g-barra: #a9c2b4; --g-grade: #e6ebe7; }
+@media (prefers-color-scheme: dark) { :root { --g-melhor: #4f8fd9; --g-pior: #d9692e; --g-barra: #3d5247; --g-grade: #26302b; } }
+
+.filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.filtros select { min-height: 42px; font-size: .95rem; }
+.filtros select[hidden] { display: none; }
+.filtros:has(select[hidden]) { grid-template-columns: 1fr; }
+.resumo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.resumo .grande { grid-column: 1 / -1; }
+.resumo .grande strong { font-size: 1.6rem; }
+.resumo .indice strong { font-variant-numeric: normal; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { min-height: 36px; padding: 6px 12px; font-size: .86rem; border-radius: 999px; white-space: nowrap; }
+.chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+.grafico-rolagem { overflow-x: auto; overscroll-behavior-x: contain; }
+.grafico svg { width: 100%; height: auto; display: block; overflow: visible; }
+.grafico .barra { fill: var(--g-barra); transition: opacity .15s; }
+.grafico .barra.melhor, .grafico .ponto.melhor { fill: var(--g-melhor); }
+.grafico .barra.pior, .grafico .ponto.pior { fill: var(--g-pior); }
+.grafico .barra.andamento { fill: transparent; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.grafico .linha-serie { fill: none; stroke: var(--g-barra); stroke-width: 2; stroke-linejoin: round; }
+.grafico .ponto { fill: var(--card); stroke: var(--muted); stroke-width: 2; }
+.grafico .ponto.melhor, .grafico .ponto.pior { stroke: var(--card); }
+.grafico .grade line { stroke: var(--g-grade); stroke-width: 1; }
+.grafico .grade text { fill: var(--muted); font-size: 10px; }
+.grafico .media { stroke: var(--text); stroke-dasharray: 4 4; stroke-width: 1.2; }
+.grafico text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.grafico text.valor { fill: var(--text); font-weight: 700; }
+.grafico text.palavra { font-size: 10px; }
+.grafico .alvo { fill: transparent; cursor: pointer; outline: none; }
+.grafico .alvo:focus-visible { stroke: var(--accent); stroke-width: 2; }
+.grafico svg.com-escolha .marca-dado:not(.escolhida) { opacity: .35; }
+.grafico .bolha rect { fill: var(--text); }
+.grafico .bolha text { fill: var(--bg); font-weight: 700; font-size: 12px; }
+.grafico .dica { margin: -6px 0 8px; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: .8rem; margin-top: 8px; }
+.legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legenda i.tracejado { height: 0; border-top: 2px dashed var(--text); border-radius: 0; vertical-align: 3px; }
+.tocado { margin: 8px 0 0; font-size: .9rem; }
+
+.tabela-rolagem { overflow-x: auto; margin-top: 8px; }
+table.anos { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+table.anos th, table.anos td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.anos th:first-child, table.anos td:first-child { text-align: left; white-space: normal; }
+table.anos th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+table.anos .and { color: var(--muted); font-size: .75rem; display: block; font-weight: 400; }
+
+.ranking { list-style: none; padding: 0; margin: 0; counter-reset: pos; }
+.ranking li { position: relative; isolation: isolate; display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); counter-increment: pos; }
+.ranking li::before { content: counter(pos) "º"; color: var(--muted); font-size: .85rem; }
+.ranking li.vazio::before { content: ""; }
+.ranking li span { padding-left: 6px; }
+.ranking li b { font-variant-numeric: tabular-nums; }
+.ranking li em { font-style: normal; font-size: .78rem; margin-left: 6px; }
+.ranking li small { color: var(--muted); font-size: .72rem; }
+.ranking li .fundo { position: absolute; left: 28px; right: 96px; top: 6px; bottom: 6px; z-index: -1; border-radius: 6px; background: color-mix(in srgb, var(--accent) 14%, transparent); transform-origin: left; transform: scaleX(0); }
+.ranking li.melhor .fundo { background: color-mix(in srgb, var(--g-melhor) 22%, transparent); }
+.ranking li.pior .fundo { background: color-mix(in srgb, var(--g-pior) 22%, transparent); }
+.ranking li.melhor em, .ranking li.melhor b { color: var(--g-melhor); }
+.ranking li.pior em, .ranking li.pior b { color: var(--g-pior); }
+
+.comparar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.comparar select { font-size: .95rem; }
+.duelo { display: grid; gap: 14px; }
+.duelo .item > span { display: block; font-size: .88rem; font-weight: 600; margin-bottom: 4px; }
+.duelo .linha { display: grid; grid-template-columns: 58px 1fr 104px; gap: 8px; align-items: center; font-size: .86rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.duelo .linha + .linha { margin-top: 3px; }
+.duelo .trilho { height: 12px; border-radius: 6px; background: var(--bg); overflow: hidden; }
+.duelo .trilho i { display: block; height: 100%; width: 100%; border-radius: 6px; background: var(--muted); opacity: .5; transform-origin: left; transform: scaleX(0); transition: background-color .3s; }
+.duelo .b { color: var(--text); }
+.duelo .b .trilho i { opacity: 1; background: var(--g-barra); }
+.duelo .b.melhorou .trilho i { background: var(--g-melhor); }
+.duelo .b.piorou .trilho i { background: var(--g-pior); }
+.duelo .linha b { text-align: right; }
+.duelo .melhorou b { color: var(--g-melhor); }
+.duelo .piorou b { color: var(--g-pior); }
+.duelo .linha b small { display: block; font-weight: 400; font-size: .74rem; }
