@@ -15,3 +15,30 @@ export const ref = {
     total: '',
   },
 };
+
+// Lançamento de exemplo (números inventados): mortalidade 3 %, conversão 1,5, IEP do app 485.
+export const rascunhoExemplo = {
+  aviarioId: 'av1',
+  numero: '1',
+  dataAlojamento: '2024-03-01',
+  dataCarregamento: '2024-04-10',
+  pintos: '40.000',
+  entregues: '38.800',
+  pesoDigitos: '3000',
+  racaoKg: '174.600',
+  valorRecebido: 'R$ 60.000,50',
+  idade: '40',
+  idadeEditada: false,
+  iepAurora: '495',
+  linhagem: 'ROSS',
+  sexo: 'MACHO',
+  caAjustada: '',
+  mortalidadeAjustada: '',
+  condenacaoTotalPct: '',
+  condenacaoParcialPct: '',
+  pesoBrutoKg: '',
+  valorPorAve: '',
+  precoKgBonif: '',
+  trocaCama: '',
+  observacoes: '',
+};
