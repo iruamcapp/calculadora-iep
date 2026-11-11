@@ -244,3 +244,27 @@ export function conferirAcerto(campos, impressos) {
   }
   return [...suspeitos];
 }
+
+/**
+ * Junta duas leituras do mesmo acerto (a imagem lida de dois jeitos).
+ * Igual nas duas: fica. Só uma leu: fica o que ela leu. Diferente: fica o da primeira e o campo é marcado
+ * em `divergentes` ("Confira este número").
+ */
+export function juntarLeituras(a, b) {
+  const campos = {};
+  const divergentes = [];
+  for (const k of new Set([...Object.keys(a.campos), ...Object.keys(b.campos)])) {
+    const va = a.campos[k], vb = b.campos[k];
+    campos[k] = va || vb || va;
+    if (k !== 'idadeEditada' && va && vb && va !== vb) divergentes.push(k);
+  }
+  const impressos = {};
+  for (const k of Object.keys(a.impressos)) impressos[k] = a.impressos[k] ?? b.impressos[k];
+  return {
+    campos,
+    impressos,
+    divergentes,
+    naoLidos: OBRIGATORIOS.filter((k) => !campos[k]),
+    ehAcerto: a.ehAcerto || b.ehAcerto,
+  };
+}

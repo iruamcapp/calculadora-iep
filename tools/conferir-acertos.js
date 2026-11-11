@@ -4,7 +4,7 @@
 // O texto lido fica guardado em node_modules/.cache-acertos/ (fora do git) para refazer a conta rápido.
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { lerAcerto, conferirAcerto } from '../js/acerto.js';
+import { lerAcerto, conferirAcerto, juntarLeituras } from '../js/acerto.js';
 import { lerNumero } from '../js/numeros.js';
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
@@ -27,16 +27,18 @@ const certo = (p) => ({
 const TEXTO = ['dataAlojamento', 'dataCarregamento', 'linhagem', 'sexo'];
 const lido = (k, v) => (TEXTO.includes(k) ? v : k === 'pesoDigitos' ? Number(v) : lerNumero(v));
 
-/** Prepara a imagem como o app faz no celular: aumenta, cinza, contraste. */
-async function preparar(caminho) {
+/** Prepara a imagem como o app faz no celular: aumenta, cinza, contraste ("binaria": preto e branco puro). */
+async function preparar(caminho, variante) {
   const { Jimp } = await import('jimp');
   const img = await Jimp.read(caminho);
   const escala = Math.min(3, Math.max(1, 2400 / img.bitmap.width));
   img.scale(escala).greyscale().normalize();
+  if (variante === 'binaria') img.threshold({ max: 170 });
+  if (variante === 'maior') img.scale(1.4);
   return img.getBuffer('image/png');
 }
 
-async function textos() {
+async function textos(variante) {
   const cache = `${raiz}node_modules/.cache-acertos/${variante}`;
   mkdirSync(cache, { recursive: true });
   const arquivos = readdirSync(pasta).filter((f) => /\.(jpe?g|png)$/i.test(f)).sort((a, b) => parseInt(a) - parseInt(b));
@@ -50,7 +52,7 @@ async function textos() {
         worker = await createWorker('por', 1, { langPath: `${raiz}node_modules/@tesseract.js-data/por/4.0.0_best_int`, cachePath: `${raiz}node_modules/.cache-tesseract` });
         await worker.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '300' });
       }
-      const entrada = variante === 'original' ? `${pasta}/${arq}` : await preparar(`${pasta}/${arq}`);
+      const entrada = variante === 'original' ? `${pasta}/${arq}` : await preparar(`${pasta}/${arq}`, variante);
       writeFileSync(guardado, (await worker.recognize(entrada)).data.text);
     }
     out.push([String(parseInt(arq)), readFileSync(guardado, 'utf8')]);
@@ -61,11 +63,15 @@ async function textos() {
 
 const porCampo = {};
 const total = { certo: 0, branco: 0, erradoMarcado: 0, erradoSemMarca: 0 };
-for (const [lote, texto] of await textos()) {
+// "a+b": leitura dupla, juntando as duas como o app faz.
+const variantes = variante.split('+');
+const lidas = await Promise.all(variantes.map((v) => textos(v)));
+for (const [i, [lote, texto]] of lidas[0].entries()) {
   const p = planilha[lote];
   if (!p) continue;
-  const r = lerAcerto(texto);
-  const suspeitos = conferirAcerto(r.campos, r.impressos);
+  const leituras = lidas.map((l) => lerAcerto(l[i][1]));
+  const r = leituras.length > 1 ? juntarLeituras(leituras[0], leituras[1]) : leituras[0];
+  const suspeitos = [...new Set([...conferirAcerto(r.campos, r.impressos), ...(r.divergentes ?? [])])];
   const problemas = [];
   for (const [k, [esperado, folga]] of Object.entries(certo(p))) {
     porCampo[k] ??= { certo: 0, branco: 0, marcado: 0, semMarca: 0 };

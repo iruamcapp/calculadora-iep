@@ -2,7 +2,7 @@
 // O estado fica no módulo: se o produtor trocar de aba, a importação continua ao voltar para a aba Lotes.
 import { el, confirmar } from './comum.js';
 import { desenharFormulario } from './formulario-lote.js';
-import { lerAcerto, conferirAcerto } from '../acerto.js';
+import { lerAcerto, conferirAcerto, juntarLeituras } from '../acerto.js';
 import { rascunhoVazio } from '../lancamento.js';
 
 let imp = null; // { fase, itens, atual, aviarioId, lendo: { arquivo, i, n, progresso }, cancelar, erro }
@@ -47,11 +47,13 @@ async function lerTudo() {
   redesenhar();
 }
 
-function montarItem(nome, { texto, imagemURL }) {
-  const lido = lerAcerto(texto);
+/** Imagem: junta as duas leituras (o que discordar fica marcado). PDF com texto: uma leitura só, que já é exata. */
+function montarItem(nome, { texto, texto2, imagemURL }) {
+  const lido = texto2 ? juntarLeituras(lerAcerto(texto), lerAcerto(texto2)) : lerAcerto(texto);
   if (!lido.ehAcerto) return { nome, imagemURL, situacao: 'naoEhAcerto' };
   const rascunho = { ...rascunhoVazio(imp.aviarioId), ...lido.campos };
-  return { nome, imagemURL, rascunho, naoLidos: lido.naoLidos, suspeitos: conferirAcerto(lido.campos, lido.impressos), situacao: 'lido' };
+  const suspeitos = [...new Set([...conferirAcerto(lido.campos, lido.impressos), ...(lido.divergentes ?? [])])];
+  return { nome, imagemURL, rascunho, naoLidos: lido.naoLidos, suspeitos, situacao: 'lido' };
 }
 
 /** Atualiza só a barra e a lista (sem redesenhar a tela inteira a cada passo). */
@@ -122,7 +124,7 @@ function desenharLendo(container) {
     el('h1', {}, 'Importar acertos'),
     el('section', { class: 'card', 'aria-live': 'polite' },
       el('h2', { id: 'imp-titulo' }, 'Preparando a leitura…'),
-      el('p', { class: 'dica' }, 'Fica tudo no celular. Cada acerto leva alguns segundos. Na primeira vez, o app baixa a ferramenta de leitura (uma vez só).'),
+      el('p', { class: 'dica' }, 'Fica tudo no celular. Cada acerto é lido duas vezes, para conferir; leva alguns segundos. Na primeira vez, o app baixa a ferramenta de leitura (uma vez só).'),
       el('div', { class: 'progresso', id: 'imp-progresso', role: 'progressbar', 'aria-label': 'Andamento da leitura', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' }, el('i')),
       el('ul', { class: 'fila', id: 'imp-fila' }, imp.arquivos.map((a) => el('li', {}, el('span', {}, a.name), el('span', { class: 'espera' }, 'na fila'))))),
     el('button', {

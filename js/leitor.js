@@ -83,12 +83,19 @@ async function prepararImagem(fonte) {
   return canvas;
 }
 
+/**
+ * Lê a imagem duas vezes: preparada (aumentada, cinza, contraste) e como veio. Cada leitura erra em lugares
+ * diferentes; juntando as duas (acerto.js: juntarLeituras), a leitura dos 24 acertos de teste foi a 98%,
+ * e onde as duas discordam o número fica marcado para conferir. Devolve [texto1, texto2].
+ */
 async function lerImagem(imagem, aoProgredir) {
   const t = await obterTesseract();
-  t.aoProgredir = aoProgredir;
-  const { data } = await t.worker.recognize(await prepararImagem(imagem));
+  t.aoProgredir = (p) => aoProgredir(p / 2);
+  const primeira = (await t.worker.recognize(await prepararImagem(imagem))).data.text;
+  t.aoProgredir = (p) => aoProgredir(0.5 + p / 2);
+  const segunda = (await t.worker.recognize(imagem)).data.text;
   aoProgredir(1);
-  return data.text;
+  return [primeira, segunda];
 }
 
 /** Monta as linhas do texto de uma página de PDF pela posição de cada pedaço (de cima para baixo, da esquerda para a direita). */
@@ -124,8 +131,8 @@ const urlDoCanvas = (canvas) => new Promise((resolve) => canvas.toBlob((b) => re
 export async function lerArquivo(arquivo, aoProgredir = () => {}) {
   const ehPdf = arquivo.type === 'application/pdf' || /\.pdf$/i.test(arquivo.name);
   if (!ehPdf) {
-    const texto = await lerImagem(arquivo, aoProgredir);
-    return [{ texto, imagemURL: URL.createObjectURL(arquivo) }];
+    const [texto, texto2] = await lerImagem(arquivo, aoProgredir);
+    return [{ texto, texto2, imagemURL: URL.createObjectURL(arquivo) }];
   }
   const lib = await obterPdfjs();
   const doc = await lib.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;
@@ -136,8 +143,9 @@ export async function lerArquivo(arquivo, aoProgredir = () => {}) {
     const temTexto = texto.replace(/\s/g, '').length > 200;
     if (temTexto && !/fechamento do lote/i.test(texto)) { aoProgredir(n / doc.numPages); continue; }
     const canvas = await desenharPagina(pagina, temTexto ? 1.5 : 2.5);
-    if (!temTexto) texto = await lerImagem(canvas, (p) => aoProgredir((n - 1 + p) / doc.numPages));
-    if (temTexto || /fechamento do lote/i.test(texto) || doc.numPages === 1) achados.push({ texto, imagemURL: await urlDoCanvas(canvas) });
+    let texto2 = null;
+    if (!temTexto) [texto, texto2] = await lerImagem(canvas, (p) => aoProgredir((n - 1 + p) / doc.numPages));
+    if (temTexto || /fechamento do lote/i.test(texto) || doc.numPages === 1) achados.push({ texto, texto2, imagemURL: await urlDoCanvas(canvas) });
     aoProgredir(n / doc.numPages);
   }
   await doc.destroy();

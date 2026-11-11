@@ -216,3 +216,27 @@ test('valor recebido sem centavos lidos não é aceito e usa a nota', () => {
 test('peso bruto achado pela linha do índice quando o rótulo vem embaralhado', () => {
   assert.equal(lerAcerto(trocar('Peso bruto................: 117.800,00', 'PESO DEUCO: ceu 117.800,00')).campos.pesoBrutoKg, '117.800,00');
 });
+
+// ---- Leitura dupla ----
+test('juntar leituras: igual fica, branco é completado, diferente é marcado', async () => {
+  const { juntarLeituras } = await import('../js/acerto.js');
+  const a = lerAcerto(trocar('Peso bruto................: 117.800,00', 'PESO ilegível').replace('Índice eficiência.......: 512', 'Índice eficiência.......: 518'));
+  const b = lerAcerto(trocar('Troca cama..............: 3', 'Troca cama..............: *'));
+  const j = juntarLeituras(a, b);
+  assert.equal(j.campos.pintos, '40.000'); // as duas iguais
+  assert.equal(j.campos.trocaCama, '3'); // só a primeira leu
+  assert.equal(j.campos.pesoBrutoKg, '117.800,00'); // só a segunda leu
+  assert.equal(j.campos.iepAurora, '518'); // diferentes: fica a primeira...
+  assert.deepEqual(j.divergentes, ['iepAurora']); // ...e marca
+  assert.deepEqual(j.naoLidos, []);
+  assert.equal(j.ehAcerto, true);
+});
+
+test('juntar leituras: números impressos faltando numa vêm da outra', async () => {
+  const { juntarLeituras } = await import('../js/acerto.js');
+  const a = lerAcerto(trocar('Numero de aves Valor por ave Valor total da nota\n38.000 1,8453 70.123,45', ''));
+  const b = lerAcerto(acertoLimpo);
+  const j = juntarLeituras(a, b);
+  assert.equal(j.impressos.valorNota, 70123.45);
+  assert.equal(juntarLeituras(lerAcerto('nada'), lerAcerto('nada')).ehAcerto, false);
+});
