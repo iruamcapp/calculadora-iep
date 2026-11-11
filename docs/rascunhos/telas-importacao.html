@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rascunho da importação</title>
+<link rel="stylesheet" href="../../css/estilo.css">
+<style>
+  /* Só para o rascunho: cada tela dentro de um "celular", sem a faixa de abas lateral. */
+  body { padding: 24px 16px 48px !important; }
+  .intro { max-width: 760px; margin: 0 auto 24px; }
+  .intro h1 { margin-bottom: 6px; }
+  .intro p { color: var(--muted); margin: 0; }
+  .galeria { display: flex; flex-wrap: wrap; gap: 32px 24px; justify-content: center; align-items: flex-start; }
+  .quadro { width: 375px; max-width: 100%; }
+  .quadro > h2 { font-size: 1rem; margin: 0 0 4px; }
+  .quadro > p { color: var(--muted); font-size: .88rem; margin: 0 0 10px; min-height: 3.9em; }
+  .celular { position: relative; height: 760px; border: 1px solid var(--line); border-radius: 28px; overflow: hidden; background: var(--bg); box-shadow: 0 8px 28px rgb(0 0 0 / .08); }
+  .celular main { height: 100%; overflow-y: auto; padding: 20px 16px 24px !important; max-width: none !important; }
+
+  /* ---- Elementos novos propostos ---- */
+  .topo-botoes { display: flex; gap: 8px; }
+  .progresso { height: 10px; border-radius: 6px; background: var(--bg); overflow: hidden; margin: 14px 0 8px; }
+  .progresso i { display: block; height: 100%; width: 42%; background: var(--accent); border-radius: 6px; }
+  .fila { list-style: none; padding: 0; margin: 12px 0 0; font-size: .9rem; }
+  .fila li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .fila .ok { color: var(--bom); } .fila .agora { color: var(--accent); font-weight: 700; } .fila .espera { color: var(--muted); }
+  .cabeca-conf { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .cabeca-conf small { color: var(--muted); }
+  .legenda-conf { font-size: .84rem; color: var(--muted); margin: 0 0 12px; }
+  .campo.suspeito input { border: 2px solid var(--medio); background: color-mix(in srgb, var(--medio) 10%, var(--bg)); }
+  .campo.naolido input { border: 2px dashed var(--erro); }
+  .nota-campo { font-size: .82rem; margin: 4px 0 0; font-weight: 600; }
+  .suspeito .nota-campo { color: var(--alerta); }
+  .naolido .nota-campo { color: var(--erro); }
+  .miniatura { display: block; width: 100%; height: 150px; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+  .acoes-conf { display: grid; gap: 10px; }
+  .resumo-fim li { padding: 6px 0; }
+  .resumo-fim .grande { font-size: 1.6rem; font-weight: 800; }
+  .doc { background: #fff; color: #222; font: 9px/1.4 monospace; padding: 10px; height: 150px; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Rascunho da importação de acertos</h1>
+  <p>Números inventados. As telas usam o visual do app; o que é novo está nas partes com borda amarela, tracejada e na barra de leitura.</p>
+</div>
+
+<div class="galeria">
+
+<section class="quadro">
+  <h2>1. Aba Lotes</h2>
+  <p>Botão novo "Importar acertos" ao lado de "Lançar lote". Abre o seletor de arquivos do celular (vários de uma vez, PDF ou imagem, inclusive do Google Drive).</p>
+  <div class="celular"><main>
+    <h1>Lotes</h1>
+    <div class="botoes" style="margin-bottom:16px"><button>Importar acertos</button><button class="primario">+ Lançar lote</button></div>
+    <ul class="lotes">
+      <li class="lote"><summary><div class="num">18<small>Aviário 1</small></div><div class="meio"><span>Carregado em 14/03/2026</span><b>R$ 69.400</b></div><div class="dir"><b class="n-excelente">527</b><span class="selo mini n-excelente">Excelente</span></div></summary></li>
+      <li class="lote"><summary><div class="num">17<small>Aviário 1</small></div><div class="meio"><span>Carregado em 20/01/2026</span><b>R$ 58.900</b></div><div class="dir"><b class="n-excelente">486</b><span class="selo mini n-excelente">Excelente</span></div></summary></li>
+    </ul>
+  </main></div>
+</section>
+
+<section class="quadro">
+  <h2>2. Lendo os acertos</h2>
+  <p>Barra de andamento e a lista dos arquivos. Na primeira vez aparece "Baixando a ferramenta de leitura (uma vez só)". Dá para cancelar.</p>
+  <div class="celular"><main>
+    <h1>Importar acertos</h1>
+    <section class="card">
+      <h2>Lendo o acerto 3 de 7…</h2>
+      <p class="dica">Fica tudo no celular. Cada acerto leva alguns segundos.</p>
+      <div class="progresso" role="progressbar" aria-valuenow="42" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <ul class="fila">
+        <li><span>acerto-lote-19.pdf</span><span class="ok">lido</span></li>
+        <li><span>IMG_2031.jpg</span><span class="ok">lido</span></li>
+        <li><span>IMG_2032.jpg</span><span class="agora">lendo…</span></li>
+        <li><span>IMG_2033.jpg</span><span class="espera">na fila</span></li>
+        <li><span>foto-pasto.jpg</span><span class="espera">na fila</span></li>
+      </ul>
+    </section>
+    <button class="largo">Cancelar</button>
+  </main></div>
+</section>
+
+<section class="quadro">
+  <h2>3. Conferir cada acerto</h2>
+  <p>O formulário de sempre, já preenchido. Amarelo: "Confira este número" (a conta não bateu). Tracejado vermelho: não consegui ler. A imagem do acerto fica no topo (no computador e no celular deitado, ao lado).</p>
+  <div class="celular"><main>
+    <div class="cabeca-conf"><h1>Acerto 3 de 7</h1><small>IMG_2032.jpg</small></div>
+    <p class="legenda-conf">Confira os números e salve. Os marcados precisam de atenção.</p>
+    <section class="card">
+      <details open><summary style="font-weight:600;color:var(--accent);cursor:pointer;margin-bottom:10px">Ver o acerto</summary>
+        <div class="doc">COOPERATIVA CENTRAL AURORA ALIMENTOS<br>Fechamento do lote campo<br>Aviário.: 01 Lote.: 019<br>Data alojamento....: 16/08/2025<br>Pintos fornecidos....: 40.100<br>Frangos entregues....: 38.202<br>Peso médio vivo.....: 3,219<br>Consumo total ração: 174.762,00<br>…</div>
+      </details>
+    </section>
+    <section class="card">
+      <div class="grade">
+        <div class="campo"><label>Aviário</label><select><option>Aviário 1</option></select></div>
+        <div class="campo"><label>Número do lote</label><input value="19"></div>
+      </div>
+      <div class="grade">
+        <div class="campo"><label>Pintos alojados</label><input value="40.100"></div>
+        <div class="campo suspeito"><label>Frangos entregues</label><input value="36.202"><p class="nota-campo">Confira este número</p></div>
+      </div>
+      <div class="grade">
+        <div class="campo"><label>Peso médio (kg)</label><input value="3,219"></div>
+        <div class="campo suspeito"><label>Ração consumida (kg)</label><input value="174.762,00"><p class="nota-campo">Confira este número</p></div>
+      </div>
+      <div class="campo naolido"><label>Idade do lote (dias)</label><input value="" placeholder="Ex.: 39,68"><p class="nota-campo">Não consegui ler, confira no acerto</p></div>
+      <div class="campo"><label>Valor recebido (R$)</label><input value="91.856,62"></div>
+    </section>
+    <div class="acoes-conf">
+      <button class="primario largo">Salvar e ir para o próximo</button>
+      <button class="largo">Pular este acerto</button>
+      <button class="largo perigo">Parar a importação</button>
+    </div>
+  </main></div>
+</section>
+
+<section class="quadro">
+  <h2>4. Resumo no fim</h2>
+  <p>Quantos foram salvos e quais ficaram de fora, com o motivo, para lançar à mão ou tentar de novo.</p>
+  <div class="celular"><main>
+    <h1>Importação concluída</h1>
+    <section class="card">
+      <ul class="fila resumo-fim">
+        <li><span>Lotes salvos</span><span class="grande">5</span></li>
+        <li><span>Pulados por você</span><b>1</b></li>
+        <li><span>Não pareciam acerto da Aurora</span><b>1</b></li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Ficaram de fora</h2>
+      <ul class="fila">
+        <li><span>IMG_2035.jpg</span><span class="espera">pulado</span></li>
+        <li><span>foto-pasto.jpg</span><span class="espera">não é acerto</span></li>
+      </ul>
+    </section>
+    <button class="primario largo">Ver os lotes</button>
+  </main></div>
+</section>
+
+</div>
+</body>
+</html>
