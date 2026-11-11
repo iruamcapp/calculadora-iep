@@ -63,3 +63,42 @@ test('texto sem rótulos devolve vazio', () => {
   assert.equal(r.ehAcerto, false);
   assert.ok(r.naoLidos.includes('pintos') && r.naoLidos.includes('valorRecebido'));
 });
+
+test('conferência: tudo batendo não marca nada', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  assert.deepEqual(conferirAcerto(r.campos, r.impressos), []);
+});
+
+test('conferência: dígito trocado na ração marca ração, peso e entregues', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  assert.deepEqual(conferirAcerto({ ...r.campos, racaoKg: '178.300,00' }, r.impressos).sort(), ['entregues', 'pesoDigitos', 'racaoKg']);
+});
+
+test('conferência: mortes que não batem marcam pintos e entregues', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  // entregues lido 36.000 em vez de 38.000: CA também muda, então ração e peso entram junto
+  assert.deepEqual(conferirAcerto({ ...r.campos, entregues: '36.000' }, r.impressos).sort(), ['entregues', 'pesoDigitos', 'pintos', 'racaoKg']);
+  assert.deepEqual(conferirAcerto({ ...r.campos, pintos: '46.000' }, r.impressos).sort(), ['entregues', 'pintos']);
+});
+
+test('conferência: idade longe das datas marca datas e idade', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  assert.deepEqual(conferirAcerto({ ...r.campos, idade: '48,25' }, r.impressos).sort(), ['dataAlojamento', 'dataCarregamento', 'idade']);
+});
+
+test('conferência: valor diferente da nota marca o valor', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  assert.deepEqual(conferirAcerto({ ...r.campos, valorRecebido: '76.123,45' }, r.impressos), ['valorRecebido']);
+});
+
+test('conferência: sem o número impresso, a conta não marca nada', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  const semImpressos = { conversao: null, mortalidadePct: null, mortes: null, valorNota: null, aviario: null };
+  assert.deepEqual(conferirAcerto({ ...r.campos, racaoKg: '178.300,00', valorRecebido: '1,00' }, semImpressos), []);
+});

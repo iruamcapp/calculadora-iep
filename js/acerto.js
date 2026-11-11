@@ -127,3 +127,32 @@ function linhagemParecida(t) {
   }
   return '';
 }
+
+/** Dias inteiros entre "AAAA-MM-DD" (sem fuso). */
+function dias(de, ate) {
+  const utc = (s) => { const [a, m, d] = s.split('-').map(Number); return Date.UTC(a, m - 1, d); };
+  return /^\d{4}-\d{2}-\d{2}$/.test(de) && /^\d{4}-\d{2}-\d{2}$/.test(ate) ? (utc(ate) - utc(de)) / 86400000 : NaN;
+}
+
+/**
+ * Refaz as contas com os números lidos e compara com o que está impresso no acerto.
+ * Devolve os campos que podem ter sido lidos errado ("Confira este número"). Conta sem algum número não marca nada.
+ */
+export function conferirAcerto(campos, impressos) {
+  const suspeitos = new Set();
+  const marcar = (...nomes) => nomes.forEach((n) => suspeitos.add(n));
+  const pintos = lerNumero(campos.pintos), entregues = lerNumero(campos.entregues);
+  const peso = Number(campos.pesoDigitos) / 1000, racao = lerNumero(campos.racaoKg);
+  const ok = (...ns) => ns.every((n) => Number.isFinite(n) && n > 0);
+
+  if (impressos.conversao != null && ok(racao, peso, entregues)
+    && Math.abs(racao / (peso * entregues) - impressos.conversao) > 0.01) marcar('racaoKg', 'pesoDigitos', 'entregues');
+  if (impressos.mortes != null && ok(pintos, entregues) && Math.abs(pintos - entregues - impressos.mortes) > 0.5) marcar('pintos', 'entregues');
+  if (impressos.mortalidadePct != null && ok(pintos, entregues)
+    && Math.abs(((pintos - entregues) / pintos) * 100 - impressos.mortalidadePct) > 0.05) marcar('pintos', 'entregues');
+  const idade = lerNumero(campos.idade), d = dias(campos.dataAlojamento, campos.dataCarregamento);
+  if (Number.isFinite(idade) && Number.isFinite(d) && Math.abs(idade - d) > 1.5) marcar('dataAlojamento', 'dataCarregamento', 'idade');
+  const valor = lerNumero(campos.valorRecebido);
+  if (impressos.valorNota != null && Number.isFinite(valor) && Math.abs(valor - impressos.valorNota) > 0.005) marcar('valorRecebido');
+  return [...suspeitos];
+}
