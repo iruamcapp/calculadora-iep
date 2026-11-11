@@ -1,68 +1,110 @@
-// Estado do app: aviários, lotes em andamento, histórico, limites e preferências.
+// Estado do app (versão 2): aviários, lotes lançados, lotes marcados "não existe", limites e preferências.
 // Todas as funções devolvem um novo objeto, sem alterar o recebido.
-import { loteVazio, calcularLote } from './calculo.js';
-import { LIMITES_PADRAO, classificar, validarLimites } from './classificacao.js';
+import { lerNumero } from './numeros.js';
+import { LIMITES_PADRAO, validarLimites } from './classificacao.js';
 
+// A chave continua a mesma da versão 1, para achar e migrar os dados antigos do celular.
 export const CHAVE = 'iep-app-v1';
 
 /** Identificador único; tem alternativa para celulares antigos sem crypto.randomUUID. */
 export const novoId = () => globalThis.crypto?.randomUUID?.()
   ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-function novoAviario(nome) {
-  return { id: novoId(), nome };
-}
+const novoAviario = (nome) => ({ id: novoId(), nome });
+const prefsIniciais = () => ({ aviarioLotes: 'todos', aviarioEstat: 'todos', anoEstat: 'todos' });
 
 export function estadoInicial() {
-  const aviario = novoAviario('Aviário 1');
   return {
-    versao: 1,
-    aviarios: [aviario],
-    lotes: { [aviario.id]: loteVazio() },
-    historico: [],
+    versao: 2,
+    aviarios: [novoAviario('Aviário 1')],
+    lotes: [],
+    naoExistem: {},
     limites: { ...LIMITES_PADRAO },
-    prefs: { aviarioLote: aviario.id, aviarioHistorico: 'todos' },
+    prefs: prefsIniciais(),
   };
 }
 
 const ehObjeto = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const ehTexto = (v) => typeof v === 'string';
-const NIVEIS = ['excelente', 'bom', 'medio', 'ruim'];
-const CAMPOS_RESULTADO = ['alojadas', 'entregues', 'pesoMedio', 'pesoTotal', 'consumo', 'viabilidade', 'mortalidade', 'ca', 'gmd', 'iep'];
+const positivo = (n) => Number.isFinite(n) && n > 0;
+const inteiroPositivo = (n) => Number.isInteger(n) && n > 0;
+const ORIGENS = ['manual', 'calculadora-antiga', 'acerto'];
 
 function ehLoteValido(l) {
   return ehObjeto(l)
-    && ['numero', 'dataAlojamento', 'alojadas', 'mortasDescartadas', 'pesoDigitos', 'idade'].every((k) => ehTexto(l[k]))
-    && ehObjeto(l.racao)
-    && (l.racao.modo === 'entregas' || l.racao.modo === 'total')
-    && ehTexto(l.racao.sobra) && ehTexto(l.racao.total)
-    && Array.isArray(l.racao.entregas)
-    && l.racao.entregas.every((e) => ehObjeto(e) && ehTexto(e.id) && ehTexto(e.kg) && ehTexto(e.data));
+    && ['id', 'aviarioId', 'lancadoEm', 'dataAlojamento', 'dataCarregamento'].every((k) => ehTexto(l[k]))
+    && ORIGENS.includes(l.origem)
+    && (l.numero === null || inteiroPositivo(l.numero))
+    && ['pintos', 'entregues', 'pesoMedio', 'racaoKg', 'idade'].every((k) => positivo(l[k]))
+    && (l.valorRecebido === null || Number.isFinite(l.valorRecebido))
+    && ehObjeto(l.extras);
 }
 
-function ehItemHistoricoValido(h) {
-  return ehObjeto(h)
-    && ehTexto(h.id) && ehTexto(h.aviarioId) && ehTexto(h.finalizadoEm)
-    && ehLoteValido(h.lote)
-    && ehObjeto(h.resultado) && CAMPOS_RESULTADO.every((k) => Number.isFinite(h.resultado[k]))
-    && ehObjeto(h.classificacao) && NIVEIS.includes(h.classificacao.nivel) && ehTexto(h.classificacao.nome);
-}
+const ehAviariosValidos = (a) => Array.isArray(a) && a.length > 0 && a.every((x) => ehObjeto(x) && ehTexto(x.id) && ehTexto(x.nome));
 
 export function ehEstadoValido(obj) {
   return ehObjeto(obj)
-    && obj.versao === 1
-    && Array.isArray(obj.aviarios) && obj.aviarios.length > 0
-    && obj.aviarios.every((a) => ehObjeto(a) && ehTexto(a.id) && ehTexto(a.nome))
-    && ehObjeto(obj.lotes) && Object.values(obj.lotes).every(ehLoteValido)
-    && Array.isArray(obj.historico) && obj.historico.every(ehItemHistoricoValido)
+    && obj.versao === 2
+    && ehAviariosValidos(obj.aviarios)
+    && Array.isArray(obj.lotes) && obj.lotes.every(ehLoteValido)
+    && ehObjeto(obj.naoExistem) && Object.values(obj.naoExistem).every((v) => Array.isArray(v) && v.every(inteiroPositivo))
     && validarLimites(obj.limites) === ''
-    && ehObjeto(obj.prefs) && ehTexto(obj.prefs.aviarioLote) && ehTexto(obj.prefs.aviarioHistorico);
+    && ehObjeto(obj.prefs) && ['aviarioLotes', 'aviarioEstat', 'anoEstat'].every((k) => ehTexto(obj.prefs[k]));
+}
+
+// ---------- Versão 1 (calculadora antiga): só para reconhecer e migrar ----------
+const CAMPOS_RESULTADO_V1 = ['alojadas', 'entregues', 'pesoMedio', 'pesoTotal', 'consumo', 'viabilidade', 'mortalidade', 'ca', 'gmd', 'iep'];
+
+function ehItemV1Valido(h) {
+  return ehObjeto(h)
+    && ehTexto(h.id) && ehTexto(h.aviarioId) && ehTexto(h.finalizadoEm)
+    && ehObjeto(h.lote) && ['numero', 'dataAlojamento', 'idade'].every((k) => ehTexto(h.lote[k]))
+    && positivo(lerNumero(h.lote.idade))
+    && ehObjeto(h.resultado) && CAMPOS_RESULTADO_V1.every((k) => Number.isFinite(h.resultado[k]))
+    && ['alojadas', 'entregues', 'pesoMedio', 'consumo'].every((k) => positivo(h.resultado[k]));
+}
+
+export function ehEstadoV1Valido(obj) {
+  return ehObjeto(obj)
+    && obj.versao === 1
+    && ehAviariosValidos(obj.aviarios)
+    && Array.isArray(obj.historico) && obj.historico.every(ehItemV1Valido)
+    && validarLimites(obj.limites) === '';
+}
+
+/** Lotes finalizados na calculadora antiga viram lotes "calculadora-antiga"; lotes em andamento são descartados. */
+export function migrarV1(v1) {
+  const numero = (t) => (/^\d+$/.test(t.trim()) && Number(t) > 0 ? Number(t) : null);
+  return {
+    versao: 2,
+    aviarios: v1.aviarios.map((a) => ({ id: a.id, nome: a.nome })),
+    lotes: v1.historico.map((h) => ({
+      id: h.id,
+      aviarioId: h.aviarioId,
+      origem: 'calculadora-antiga',
+      lancadoEm: h.finalizadoEm,
+      numero: numero(h.lote.numero),
+      dataAlojamento: h.lote.dataAlojamento,
+      dataCarregamento: '',
+      pintos: h.resultado.alojadas,
+      entregues: h.resultado.entregues,
+      pesoMedio: h.resultado.pesoMedio,
+      racaoKg: h.resultado.consumo,
+      idade: lerNumero(h.lote.idade),
+      valorRecebido: null,
+      extras: {},
+    })),
+    naoExistem: {},
+    limites: { ...v1.limites },
+    prefs: { ...prefsIniciais(), aviarioLotes: ehTexto(v1.prefs?.aviarioHistorico) ? v1.prefs.aviarioHistorico : 'todos' },
+  };
 }
 
 export function carregar(storage) {
   try {
-    const estado = JSON.parse(storage.getItem(CHAVE));
-    if (ehEstadoValido(estado)) return estado;
+    const dados = JSON.parse(storage.getItem(CHAVE));
+    if (ehEstadoValido(dados)) return dados;
+    if (ehEstadoV1Valido(dados)) return migrarV1(dados);
   } catch { /* armazenamento bloqueado ou corrompido */ }
   return estadoInicial();
 }
@@ -71,9 +113,9 @@ export function salvar(storage, estado) {
   try { storage.setItem(CHAVE, JSON.stringify(estado)); } catch { /* sem espaço ou bloqueado */ }
 }
 
+// ---------- Aviários ----------
 export function adicionarAviario(estado, nome) {
-  const aviario = novoAviario(nome);
-  return { ...estado, aviarios: [...estado.aviarios, aviario], lotes: { ...estado.lotes, [aviario.id]: loteVazio() } };
+  return { ...estado, aviarios: [...estado.aviarios, novoAviario(nome)] };
 }
 
 export function renomearAviario(estado, id, nome) {
@@ -82,51 +124,46 @@ export function renomearAviario(estado, id, nome) {
 
 export function excluirAviario(estado, id) {
   const restantes = estado.aviarios.filter((a) => a.id !== id);
-  if (restantes.length === 0) return estadoInicialCom(estado);
-  const { [id]: _removido, ...lotes } = estado.lotes;
-  const { aviarioLote, aviarioHistorico } = estado.prefs;
+  // Ao excluir o último aviário: recomeça com "Aviário 1", mantendo os limites escolhidos.
+  if (restantes.length === 0) return { ...estadoInicial(), limites: estado.limites };
+  const { [id]: _removido, ...naoExistem } = estado.naoExistem;
+  const semEle = (v) => (v === id ? 'todos' : v);
   return {
     ...estado,
     aviarios: restantes,
-    lotes,
-    historico: estado.historico.filter((h) => h.aviarioId !== id),
-    prefs: {
-      aviarioLote: aviarioLote === id ? restantes[0].id : aviarioLote,
-      aviarioHistorico: aviarioHistorico === id ? 'todos' : aviarioHistorico,
-    },
+    lotes: estado.lotes.filter((l) => l.aviarioId !== id),
+    naoExistem,
+    prefs: { ...estado.prefs, aviarioLotes: semEle(estado.prefs.aviarioLotes), aviarioEstat: semEle(estado.prefs.aviarioEstat) },
   };
 }
 
-// Ao excluir o último aviário: recomeça com "Aviário 1", mantendo os limites escolhidos.
-function estadoInicialCom(estado) {
-  return { ...estadoInicial(), limites: estado.limites };
+// ---------- Lotes ----------
+/** Insere ou substitui pelo id. Se o número estava marcado "não existe", tira a marca. */
+export function salvarLote(estado, lote) {
+  const existe = estado.lotes.some((l) => l.id === lote.id);
+  const lotes = existe ? estado.lotes.map((l) => (l.id === lote.id ? lote : l)) : [...estado.lotes, lote];
+  const marcados = estado.naoExistem[lote.aviarioId];
+  const naoExistem = marcados?.includes(lote.numero)
+    ? { ...estado.naoExistem, [lote.aviarioId]: marcados.filter((n) => n !== lote.numero) }
+    : estado.naoExistem;
+  return { ...estado, lotes, naoExistem };
 }
 
-export function atualizarLote(estado, aviarioId, lote) {
-  return { ...estado, lotes: { ...estado.lotes, [aviarioId]: lote } };
+export const acharDuplicado = (estado, aviarioId, numero, ignorarId) =>
+  estado.lotes.find((l) => l.aviarioId === aviarioId && l.numero === numero && l.id !== ignorarId);
+
+export const excluirLote = (estado, id) => ({ ...estado, lotes: estado.lotes.filter((l) => l.id !== id) });
+
+export function marcarNaoExiste(estado, aviarioId, numero) {
+  const atuais = estado.naoExistem[aviarioId] ?? [];
+  if (atuais.includes(numero)) return estado;
+  return { ...estado, naoExistem: { ...estado.naoExistem, [aviarioId]: [...atuais, numero].sort((a, b) => a - b) } };
 }
 
-export function finalizarLote(estado, aviarioId, agoraISO) {
-  const lote = estado.lotes[aviarioId];
-  const resultado = lote && calcularLote(lote);
-  if (!resultado) throw new Error('O lote tem campos faltando ou inválidos.');
-  const item = {
-    id: novoId(),
-    aviarioId,
-    finalizadoEm: agoraISO,
-    lote,
-    resultado,
-    classificacao: classificar(resultado.iep, estado.limites),
-  };
-  return { ...estado, historico: [...estado.historico, item], lotes: { ...estado.lotes, [aviarioId]: loteVazio() } };
-}
-
-export function excluirDoHistorico(estado, id) {
-  return { ...estado, historico: estado.historico.filter((h) => h.id !== id) };
-}
-
-export function listarHistorico(estado, filtro) {
-  return estado.historico
-    .filter((h) => filtro === 'todos' || h.aviarioId === filtro)
-    .sort((a, b) => b.finalizadoEm.localeCompare(a.finalizadoEm));
+/** Mais novo primeiro: data de carregamento (ou de lançamento, se faltar), depois número. */
+export function listarLotes(estado, filtroAviario) {
+  const data = (l) => l.dataCarregamento || l.lancadoEm.slice(0, 10);
+  return estado.lotes
+    .filter((l) => filtroAviario === 'todos' || l.aviarioId === filtroAviario)
+    .sort((a, b) => data(b).localeCompare(data(a)) || (b.numero ?? 0) - (a.numero ?? 0) || b.lancadoEm.localeCompare(a.lancadoEm));
 }

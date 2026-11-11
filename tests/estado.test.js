@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  estadoInicial, ehEstadoValido, carregar, salvar, adicionarAviario, renomearAviario, excluirAviario,
-  atualizarLote, finalizarLote, excluirDoHistorico, listarHistorico,
+  estadoInicial, ehEstadoValido, migrarV1, carregar, salvar, adicionarAviario, renomearAviario, excluirAviario,
+  salvarLote, acharDuplicado, excluirLote, marcarNaoExiste, listarLotes,
 } from '../js/estado.js';
-import { loteVazio } from '../js/calculo.js';
+import { rascunhoParaLote } from '../js/lancamento.js';
 import { LIMITES_PADRAO } from '../js/classificacao.js';
-import { ref } from './dados.js';
+import { rascunhoExemplo, estadoV1Exemplo } from './dados.js';
 
 function storageFalso(inicial = {}) {
   const dados = { ...inicial };
@@ -18,100 +18,151 @@ function congelar(o) {
   return o;
 }
 
-const semIds = (e) => ({ ...e, aviarios: e.aviarios.map((a) => a.nome), lotes: Object.values(e.lotes), prefs: null });
+const semIds = (e) => ({ ...e, aviarios: e.aviarios.map((a) => a.nome) });
 
-test('estado inicial tem Aviário 1 e limites padrão', () => {
+/** Lote válido no aviário e com o número pedidos. */
+function lote(aviarioId, numero, { id = `l${aviarioId}-${numero}`, carregamento = '2024-04-10', lancadoEm = '2024-04-20T10:00:00.000Z' } = {}) {
+  return rascunhoParaLote({ ...rascunhoExemplo, aviarioId, numero: String(numero), dataCarregamento: carregamento },
+    { id, origem: 'manual', lancadoEm });
+}
+
+test('estado inicial tem Aviário 1, nenhum lote e limites padrão', () => {
   const e = estadoInicial();
+  assert.equal(e.versao, 2);
   assert.deepEqual(e.aviarios.map((a) => a.nome), ['Aviário 1']);
+  assert.deepEqual(e.lotes, []);
+  assert.deepEqual(e.naoExistem, {});
   assert.deepEqual(e.limites, { ...LIMITES_PADRAO });
-  assert.deepEqual(e.lotes[e.aviarios[0].id], loteVazio());
-  assert.equal(e.prefs.aviarioHistorico, 'todos');
+  assert.deepEqual(e.prefs, { aviarioLotes: 'todos', aviarioEstat: 'todos', anoEstat: 'todos' });
   assert.ok(ehEstadoValido(e));
 });
 
-test('carregar volta ao estado inicial se o armazenamento estiver vazio, bloqueado ou corrompido', () => {
+test('migra v1 sem perder lotes', () => {
+  const e = migrarV1(estadoV1Exemplo());
+  assert.ok(ehEstadoValido(e));
+  assert.deepEqual(e.aviarios.map((a) => a.id), ['a1', 'a2']);
+  assert.equal(e.lotes.length, 2);
+  const [l1, l2] = e.lotes;
+  assert.equal(l1.id, 'h1');
+  assert.equal(l1.aviarioId, 'a1');
+  assert.equal(l1.numero, 12);
+  assert.equal(l2.numero, null);
+  assert.equal(l1.origem, 'calculadora-antiga');
+  assert.equal(l1.lancadoEm, '2026-01-10T10:00:00.000Z');
+  assert.equal(l1.pintos, 20000);
+  assert.equal(l1.entregues, 19300);
+  assert.equal(l1.pesoMedio, 2.902);
+  assert.equal(l1.racaoKg, 95200);
+  assert.equal(l1.idade, 42);
+  assert.equal(l1.valorRecebido, null);
+  assert.equal(l1.dataCarregamento, '');
+  assert.deepEqual(e.limites, { excelente: 420, bom: 380, medio: 330 });
+  assert.equal(e.prefs.aviarioLotes, 'a2');
+});
+
+test('carregar migra v1 guardado', () => {
+  const e = carregar(storageFalso({ 'iep-app-v1': JSON.stringify(estadoV1Exemplo()) }));
+  assert.equal(e.versao, 2);
+  assert.equal(e.lotes.length, 2);
+});
+
+test('carregar com lixo volta ao inicial', () => {
   const esperado = semIds(estadoInicial());
   assert.deepEqual(semIds(carregar(storageFalso())), esperado);
   assert.deepEqual(semIds(carregar({ getItem() { throw new Error('bloqueado'); } })), esperado);
   assert.deepEqual(semIds(carregar(storageFalso({ 'iep-app-v1': '{nao é json' }))), esperado);
-  assert.deepEqual(semIds(carregar(storageFalso({ 'iep-app-v1': '{"versao":1}' }))), esperado);
+  assert.deepEqual(semIds(carregar(storageFalso({ 'iep-app-v1': '{"versao":2}' }))), esperado);
 });
 
 test('salvar e carregar devolvem o mesmo estado; salvar engole erro', () => {
   const s = storageFalso();
-  const e = adicionarAviario(estadoInicial(), 'Aviário 2');
+  const e0 = adicionarAviario(estadoInicial(), 'Aviário 2');
+  const e = salvarLote(e0, lote(e0.aviarios[0].id, 1));
   salvar(s, e);
   assert.deepEqual(carregar(s), e);
   assert.doesNotThrow(() => salvar({ setItem() { throw new Error('cheio'); } }, e));
 });
 
-test('finalizar lote grava no histórico e limpa o lote do aviário', () => {
-  const e0 = estadoInicial();
-  const id = e0.aviarios[0].id;
-  const e = finalizarLote(atualizarLote(e0, id, ref), id, '2026-11-11T10:00:00.000Z');
-  assert.equal(e.historico.length, 1);
-  const item = e.historico[0];
-  assert.equal(item.aviarioId, id);
-  assert.equal(item.classificacao.nivel, 'bom');
-  assert.equal(item.finalizadoEm, '2026-11-11T10:00:00.000Z');
-  assert.deepEqual(item.lote, ref);
-  assert.ok(Math.abs(item.resultado.iep - 392.28) < 0.01);
-  assert.deepEqual(e.lotes[id], loteVazio());
-
-  const mudado = { ...e, limites: { excelente: 380, bom: 350, medio: 300 } };
-  assert.equal(listarHistorico(mudado, 'todos')[0].classificacao.nivel, 'bom');
-});
-
-test('finalizar lote inválido lança erro', () => {
+test('estado com lote estragado não é válido', () => {
   const e = estadoInicial();
-  assert.throws(() => finalizarLote(e, e.aviarios[0].id, '2026-11-11T10:00:00.000Z'));
+  const l = lote(e.aviarios[0].id, 1);
+  assert.ok(!ehEstadoValido({ ...e, lotes: [{ ...l, pintos: 'x' }] }));
+  assert.ok(!ehEstadoValido({ ...e, lotes: [{ ...l, numero: 0 }] }));
+  assert.ok(!ehEstadoValido({ ...e, naoExistem: { a: ['8'] } }));
 });
 
-test('histórico filtra por aviário e ordena do mais novo para o mais antigo', () => {
+test('salvarLote substitui pelo id', () => {
+  const e0 = estadoInicial();
+  const a = e0.aviarios[0].id;
+  let e = salvarLote(e0, lote(a, 1, { id: 'x' }));
+  e = salvarLote(e, { ...lote(a, 1, { id: 'x' }), valorRecebido: 99 });
+  assert.equal(e.lotes.length, 1);
+  assert.equal(e.lotes[0].valorRecebido, 99);
+});
+
+test('acharDuplicado', () => {
   let e = adicionarAviario(estadoInicial(), 'Aviário 2');
   const [a1, a2] = e.aviarios.map((a) => a.id);
-  e = finalizarLote(atualizarLote(e, a1, ref), a1, '2026-01-01T00:00:00.000Z');
-  e = finalizarLote(atualizarLote(e, a2, ref), a2, '2026-02-01T00:00:00.000Z');
-  e = finalizarLote(atualizarLote(e, a1, ref), a1, '2026-03-01T00:00:00.000Z');
-  assert.deepEqual(listarHistorico(e, a1).map((h) => h.finalizadoEm.slice(0, 7)), ['2026-03', '2026-01']);
-  assert.deepEqual(listarHistorico(e, 'todos').map((h) => h.aviarioId), [a1, a2, a1]);
-
-  const id = listarHistorico(e, a2)[0].id;
-  assert.equal(listarHistorico(excluirDoHistorico(e, id), a2).length, 0);
+  e = salvarLote(e, lote(a1, 5, { id: 'x' }));
+  assert.equal(acharDuplicado(e, a1, 5)?.id, 'x');
+  assert.equal(acharDuplicado(e, a1, 5, 'x'), undefined);
+  assert.equal(acharDuplicado(e, a2, 5), undefined);
+  assert.equal(acharDuplicado(e, a1, 6), undefined);
 });
 
-test('renomear e excluir aviário', () => {
+test('marcar "não existe" e depois lançar o mesmo número tira a marca', () => {
+  const e0 = estadoInicial();
+  const a = e0.aviarios[0].id;
+  let e = marcarNaoExiste(marcarNaoExiste(marcarNaoExiste(e0, a, 8), a, 3), a, 8);
+  assert.deepEqual(e.naoExistem[a], [3, 8]);
+  e = salvarLote(e, lote(a, 8));
+  assert.deepEqual(e.naoExistem[a], [3]);
+});
+
+test('listarLotes filtra e ordena do mais novo', () => {
+  let e = adicionarAviario(estadoInicial(), 'Aviário 2');
+  const [a1, a2] = e.aviarios.map((a) => a.id);
+  e = salvarLote(e, lote(a1, 1, { carregamento: '2024-04-10' }));
+  e = salvarLote(e, lote(a1, 3, { carregamento: '2026-01-15' }));
+  e = salvarLote(e, lote(a2, 1, { carregamento: '2025-06-01' }));
+  e = salvarLote(e, { ...lote(a1, 2), id: 'antigo', dataCarregamento: '', lancadoEm: '2025-01-01T00:00:00.000Z' });
+  assert.deepEqual(listarLotes(e, 'todos').map((l) => l.dataCarregamento || l.lancadoEm.slice(0, 10)),
+    ['2026-01-15', '2025-06-01', '2025-01-01', '2024-04-10']);
+  assert.deepEqual(listarLotes(e, a1).map((l) => l.numero), [3, 2, 1]);
+  assert.equal(listarLotes(excluirLote(e, 'antigo'), a1).length, 2);
+});
+
+test('excluir aviário leva os lotes e os não-existem', () => {
   let e = adicionarAviario(estadoInicial(), 'Aviário 2');
   const [a1, a2] = e.aviarios.map((a) => a.id);
   e = renomearAviario(e, a2, 'Galpão Novo');
   assert.equal(e.aviarios[1].nome, 'Galpão Novo');
-
-  e = finalizarLote(atualizarLote(e, a1, ref), a1, '2026-01-01T00:00:00.000Z');
-  e = finalizarLote(atualizarLote(e, a2, ref), a2, '2026-01-02T00:00:00.000Z');
-  e = { ...e, prefs: { aviarioLote: a2, aviarioHistorico: a2 } };
+  e = salvarLote(salvarLote(e, lote(a1, 1)), lote(a2, 1));
+  e = marcarNaoExiste(e, a2, 4);
+  e = { ...e, prefs: { aviarioLotes: a2, aviarioEstat: a2, anoEstat: '2024' } };
   e = excluirAviario(e, a2);
   assert.deepEqual(e.aviarios.map((a) => a.id), [a1]);
-  assert.ok(!(a2 in e.lotes));
-  assert.ok(e.historico.every((h) => h.aviarioId === a1));
-  assert.equal(e.prefs.aviarioLote, a1);
-  assert.equal(e.prefs.aviarioHistorico, 'todos');
+  assert.ok(e.lotes.every((l) => l.aviarioId === a1));
+  assert.ok(!(a2 in e.naoExistem));
+  assert.deepEqual(e.prefs, { aviarioLotes: 'todos', aviarioEstat: 'todos', anoEstat: '2024' });
 
-  e = excluirAviario(e, a1);
+  e = excluirAviario({ ...e, limites: { excelente: 500, bom: 450, medio: 400 } }, a1);
   assert.deepEqual(e.aviarios.map((a) => a.nome), ['Aviário 1']);
-  assert.equal(e.historico.length, 0);
-  assert.ok(e.aviarios[0].id in e.lotes);
+  assert.equal(e.lotes.length, 0);
+  assert.deepEqual(e.limites, { excelente: 500, bom: 450, medio: 400 });
 });
 
 test('nenhuma função altera o estado recebido', () => {
-  const e = congelar(estadoInicial());
-  const id = e.aviarios[0].id;
-  const comLote = congelar(atualizarLote(e, id, ref));
+  const e = congelar(salvarLote(estadoInicial(), lote('q', 1, { id: 'z' })));
+  const a = e.aviarios[0].id;
   assert.doesNotThrow(() => {
     adicionarAviario(e, 'X');
-    renomearAviario(e, id, 'Y');
-    excluirAviario(e, id);
-    const f = congelar(finalizarLote(comLote, id, '2026-01-01T00:00:00.000Z'));
-    excluirDoHistorico(f, f.historico[0].id);
-    listarHistorico(f, 'todos');
+    renomearAviario(e, a, 'Y');
+    excluirAviario(e, a);
+    salvarLote(e, lote(a, 2));
+    marcarNaoExiste(e, a, 7);
+    excluirLote(e, 'z');
+    listarLotes(e, 'todos');
+    migrarV1(congelar(estadoV1Exemplo()));
   });
 });
