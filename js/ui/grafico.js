@@ -71,6 +71,24 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
   rolagem.append(svg);
   alvo.replaceChildren(rolagem);
 
+  // Largura do desenho = largura da tela disponível (sem esticar letras), ou mais, se houver muitos lotes.
+  function ajustarLargura() {
+    const disponivel = rolagem.clientWidth || 340;
+    L = Math.max(Math.max(340, disponivel), esq + pts.length * MIN_POR_ITEM);
+    svg.setAttribute('viewBox', `0 0 ${L} ${A}`);
+    svg.style.width = disponivel < 340 && L === 340 ? '100%' : `${L}px`;
+    media.setAttribute('x1', esq); media.setAttribute('x2', L);
+    grade.querySelectorAll('line').forEach((n) => n.setAttribute('x2', L));
+  }
+  // Ao virar o celular ou mudar o tamanho da janela, o gráfico se redesenha no novo tamanho.
+  let larguraVista = 0;
+  new ResizeObserver(() => {
+    if (!pts.length || rolagem.clientWidth === larguraVista) return;
+    larguraVista = rolagem.clientWidth;
+    ajustarLargura();
+    desenharTudo();
+  }).observe(rolagem);
+
   const escala = { lo: 0, hi: 1, media: 0 };
   let pts = [], marcas = [], opcoes, forma = null, escolhida = null, comMedia = true;
   const yDe = (v) => topo + alt - ((v - escala.lo) / (escala.hi - escala.lo || 1)) * alt;
@@ -81,7 +99,8 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
     let d = '';
     pts.forEach((p, i) => {
       const cx = esq + i * w + w / 2, y = yDe(p.v), m = marcas[i], y0 = yDe(escala.lo);
-      m.barra.setAttribute('x', cx - (w - gap) / 2); m.barra.setAttribute('width', w - gap);
+      const bw = Math.min(w - gap, 56); // barras finas mesmo em tela larga
+      m.barra.setAttribute('x', cx - bw / 2); m.barra.setAttribute('width', bw);
       m.barra.setAttribute('y', Math.min(y, y0)); m.barra.setAttribute('height', Math.abs(y0 - y));
       m.ponto.setAttribute('cx', cx); m.ponto.setAttribute('cy', y);
       d += `${i ? 'L' : 'M'}${cx} ${y}`;
@@ -126,10 +145,6 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
   function montarMarcas(n) {
     gBarras.replaceChildren(); gRotulos.replaceChildren(); gAlvos.replaceChildren();
     gLinha.querySelectorAll('circle').forEach((c) => c.remove());
-    L = Math.max(340, esq + n * MIN_POR_ITEM);
-    svg.setAttribute('viewBox', `0 0 ${L} ${A}`);
-    svg.style.width = L > 340 ? `${L}px` : '100%';
-    media.setAttribute('x1', esq); media.setAttribute('x2', L);
     marcas = Array.from({ length: n }, (_, i) => {
       const barra = no('rect', { rx: 4, class: 'barra marca-dado' });
       const ponto = no('circle', { r: 4.5, class: 'ponto marca-dado' });
@@ -160,7 +175,7 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
       opcoes = op;
       comMedia = op.media !== false;
       const primeira = pts.length !== itens.length;
-      if (primeira) { montarMarcas(itens.length); pts = itens.map(() => ({ v: 0 })); }
+      if (primeira) { pts = itens.map(() => ({ v: 0 })); montarMarcas(itens.length); ajustarLargura(); larguraVista = rolagem.clientWidth; }
       limparEscolha();
       svg.setAttribute('aria-label', op.titulo);
       const vals = itens.map((i) => i.v);

@@ -59,7 +59,7 @@ export async function desenhar(container, app) {
       ...[...anos].reverse().map((a) => el('option', { value: String(a), selected: String(a) === ano }, String(a))));
 
     if (lotes.length < 2) {
-      partes = null; ultimoResumo = null;
+      partes = null; ultimoResumo = null; corpo.className = '';
       corpo.replaceChildren(el('section', { class: 'card vazio-lotes' },
         el('p', {}, estado.lotes.length < 2 ? 'Lance pelo menos 2 lotes para ver as estatísticas.' : 'Este filtro tem menos de 2 lotes.'),
         el('p', { class: 'dica' }, 'Aqui vão aparecer: quanto você recebeu, o IEP médio, o gráfico de cada lote, a comparação ano contra ano, o ranking do melhor ao pior lote e a comparação de 2 lotes.'),
@@ -92,9 +92,10 @@ export async function desenhar(container, app) {
       duelo: el('div', { class: 'duelo' }),
     };
     p.secAnos.append(el('h2', {}, 'Ano contra ano'), el('p', { class: 'dica' }, 'Média recebida por lote em cada ano.'), p.grafAnos, p.tabelaAnos);
+    corpo.className = 'painel';
     corpo.replaceChildren(
-      el('section', { class: 'card' }, p.resumo),
-      el('section', { class: 'card grafico' },
+      el('section', { class: 'card largo' }, p.resumo),
+      el('section', { class: 'card grafico largo' },
         el('h2', {}, 'Lote a lote'),
         chips(Object.entries(NOMES_CURTOS), medida, (v) => { medida = v; desenharLoteALote(lotesDoFiltro().lotes); }),
         p.grafLotes,

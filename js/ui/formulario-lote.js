@@ -74,6 +74,8 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     el('div', { class: 'topo' },
       el('h1', {}, editando ? 'Editar lote' : 'Lançar lote'),
       el('button', { type: 'button', class: 'pequeno', onclick: cancelar }, 'Cancelar')),
+    // Na tela deitada: campos à esquerda; prévia, mais detalhes e Salvar à direita.
+    el('div', { class: 'colunas' }, el('div', { class: 'col-principal' },
     el('section', { class: 'card' },
       el('div', { class: 'grade' },
         campo('Aviário', el('select', { id: 'f-aviario', onchange: (e) => mudar('aviarioId', e.target.value) },
@@ -91,10 +93,11 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
         campo('Ração consumida (kg)', entrada('racaoKg', { inputmode: 'decimal', placeholder: 'Ex.: 175.300' }), { erro: 'racaoKg' })),
       campo('Valor recebido (R$)', entrada('valorRecebido', { inputmode: 'decimal', placeholder: 'Ex.: 64.633,75' }),
         { dica: 'O "Total pagar c/ contribuições" do acerto.', erro: 'valorRecebido' }),
-    ),
+    )),
+    el('div', { class: 'col-lateral' },
     el('section', { class: 'card', 'aria-live': 'polite' }, el('h2', {}, 'Como ficou o lote'), el('div', { id: 'f-previa' }), el('ul', { class: 'avisos', id: 'f-avisos' })),
     el('section', { class: 'card' }, mais),
-    el('button', { type: 'button', class: 'primario largo', onclick: salvar }, editando ? 'Salvar alterações' : 'Salvar lote'),
+    el('button', { type: 'button', class: 'primario largo', onclick: salvar }, editando ? 'Salvar alterações' : 'Salvar lote'))),
   );
   atualizar();
 

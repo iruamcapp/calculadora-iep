@@ -27,6 +27,8 @@ export function desenhar(container, app) {
     container.replaceChildren(
       el('h1', {}, 'Calculadora de IEP'),
       el('p', { class: 'nota-calc' }, 'Faz a conta na hora. Nada fica guardado.'),
+      // Na tela deitada: campos à esquerda, resultado à direita (ver .colunas no CSS).
+      el('div', { class: 'colunas' }, el('div', { class: 'col-principal' },
       el('section', { class: 'card' },
         el('div', { class: 'grade' },
           campo('Aves alojadas', texto('alojadas', { inputmode: 'numeric' }), { erro: 'alojadas' }),
@@ -45,7 +47,8 @@ export function desenhar(container, app) {
           }), { erro: 'pesoDigitos' }),
           campo('Idade média de abate (dias)', texto('idade', { inputmode: 'decimal' }), { erro: 'idade' })),
       ),
-      el('section', { class: 'card' }, secaoRacao()),
+      el('section', { class: 'card' }, secaoRacao())),
+      el('div', { class: 'col-lateral' },
       el('section', { class: 'card', id: 'resultado', 'aria-live': 'polite' }),
       el('button', {
         type: 'button', class: 'largo',
@@ -53,7 +56,7 @@ export function desenhar(container, app) {
           if (!confirmar('Limpar todos os números da calculadora?')) return;
           lote = loteVazio(); editar(null); render();
         },
-      }, 'Limpar'),
+      }, 'Limpar'))),
     );
     atualizar();
   }

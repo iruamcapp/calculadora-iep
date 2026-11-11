@@ -8,9 +8,7 @@ import { lerNumero } from '../numeros.js';
 export function desenhar(container, app) {
   container.replaceChildren(
     el('h1', {}, 'Configurações'),
-    secaoAviarios(app),
-    secaoLimites(app),
-    secaoBackup(app),
+    el('div', { class: 'painel' }, secaoAviarios(app), secaoLimites(app), secaoBackup(app)),
   );
 }
 

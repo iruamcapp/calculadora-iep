@@ -300,3 +300,41 @@ table.anos .and { color: var(--muted); font-size: .75rem; display: block; font-w
 .duelo .melhorou b { color: var(--g-melhor); }
 .duelo .piorou b { color: var(--g-pior); }
 .duelo .linha b small { display: block; font-weight: 400; font-size: .74rem; }
+
+/* ---------- Tela deitada: computador (16:9) e celular virado ----------
+   Abas numa faixa à esquerda, conteúdo largo em colunas. Ao virar o celular, a tela se reorganiza sozinha. */
+@media (orientation: landscape) and (min-width: 700px) {
+  :root { --trilho: calc(92px + env(safe-area-inset-left)); }
+  body { padding-left: var(--trilho); }
+  main { max-width: 1320px; padding: 20px 28px 32px; }
+  .abas {
+    top: 0; bottom: 0; left: 0; right: auto; width: var(--trilho);
+    grid-template-columns: 1fr; grid-auto-rows: 72px; align-content: start;
+    border-top: 0; border-right: 1px solid var(--line);
+    padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
+    overflow-y: auto;
+  }
+  .abas button { height: 72px; }
+  #aviso { bottom: 24px; left: calc(50% + var(--trilho) / 2); }
+
+  .lotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+  .lote { margin-bottom: 0; }
+  .filtro, .filtros { max-width: 520px; }
+  .faltando { max-width: 760px; }
+
+  .painel { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+  .painel > .card { margin-bottom: 0; }
+  .painel > .largo { grid-column: 1 / -1; }
+  .resumo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .resumo .grande { grid-column: auto; }
+  .resumo .grande strong { font-size: 1.35rem; }
+}
+/* Tela larga e alta (computador): campos à esquerda e resultado/Salvar à direita, acompanhando a rolagem;
+   resumo numa linha só. No celular deitado (tela baixa) o formulário fica em uma coluna, com Salvar no fim. */
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 600px) {
+  .colunas { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+  .col-lateral { position: sticky; top: 16px; }
+}
+@media (orientation: landscape) and (min-width: 1000px) {
+  .resumo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
