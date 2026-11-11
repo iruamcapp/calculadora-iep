@@ -1,10 +1,11 @@
 // Ponto de entrada: guarda o estado, salva a cada mudança e troca de aba.
 import { carregar, salvar } from './estado.js';
-import * as abaLote from './ui/lote.js';
-import * as abaHistorico from './ui/historico.js';
+import * as abaLotes from './ui/lotes.js';
+import * as abaEstatisticas from './ui/estatisticas.js';
+import * as abaCalculadora from './ui/calculadora.js';
 import * as abaConfiguracoes from './ui/configuracoes.js';
 
-const ABAS = { lote: abaLote, historico: abaHistorico, configuracoes: abaConfiguracoes };
+const ABAS = { lotes: abaLotes, estatisticas: abaEstatisticas, calculadora: abaCalculadora, configuracoes: abaConfiguracoes };
 
 // Se o navegador bloquear o armazenamento (ex.: modo anônimo restrito), o app funciona só na memória.
 const storage = (() => {
@@ -12,7 +13,8 @@ const storage = (() => {
 })();
 
 let estado = carregar(storage);
-let abaAtual = 'lote';
+salvar(storage, estado); // grava já na versão nova, se os dados vieram da versão antiga
+let abaAtual = 'lotes';
 const conteudo = document.getElementById('conteudo');
 const aviso = document.getElementById('aviso');
 let timerAviso;
@@ -31,22 +33,24 @@ const app = {
     clearTimeout(timerAviso);
     timerAviso = setTimeout(() => aviso.classList.remove('visivel'), 2600);
   },
+  /** Abre outra aba; as opções vão para a aba (ex.: { lancar: true } abre o formulário de lançamento). */
+  irPara(aba, opcoes) {
+    abaAtual = aba;
+    document.querySelectorAll('.abas button').forEach((b) => {
+      if (b.dataset.aba === aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    desenhar(opcoes);
+    window.scrollTo(0, 0);
+  },
 };
 
-function desenhar() {
+function desenhar(opcoes) {
   conteudo.replaceChildren();
-  ABAS[abaAtual].desenhar(conteudo, app);
+  ABAS[abaAtual].desenhar(conteudo, app, opcoes);
 }
 
 document.querySelectorAll('.abas button').forEach((botao) => {
-  botao.addEventListener('click', () => {
-    abaAtual = botao.dataset.aba;
-    document.querySelectorAll('.abas button').forEach((b) => {
-      if (b === botao) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    });
-    desenhar();
-    window.scrollTo(0, 0);
-  });
+  botao.addEventListener('click', () => app.irPara(botao.dataset.aba));
 });
 
 desenhar();

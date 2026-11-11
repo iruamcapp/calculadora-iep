@@ -150,7 +150,7 @@ button.perigo { color: var(--erro); }
 
 .abas {
   position: fixed; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: var(--card);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -173,3 +173,5 @@ button.perigo { color: var(--erro); }
   transition: opacity .2s, transform .2s;
 }
 #aviso.visivel { opacity: 1; transform: translate(-50%, 0); }
+
+.nota-calc { color: var(--muted); font-size: .9rem; margin: -8px 0 16px; }

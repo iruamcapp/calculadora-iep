@@ -1,7 +1,7 @@
 {
-  "name": "Calculadora de IEP",
-  "short_name": "IEP",
-  "description": "Índice de Eficiência Produtiva do lote de frango de corte",
+  "name": "Lotes e IEP",
+  "short_name": "Lotes",
+  "description": "Histórico, estatísticas e IEP dos lotes de frango de corte",
   "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",

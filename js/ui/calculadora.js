@@ -1,26 +1,21 @@
-// Aba Lote atual: rascunho do lote em andamento do aviário escolhido.
+// Aba Calculadora: faz a conta de IEP na hora. Nada fica guardado (os números somem ao fechar o app).
 import { el, campo, confirmar, kg, dataBR, blocoIep, indices } from './comum.js';
 import { loteVazio, validarLote, calcularLote, somaEntregas, racaoConsumida } from '../calculo.js';
-import { atualizarLote, finalizarLote, novoId } from '../estado.js';
+import { novoId } from '../estado.js';
 import { classificar } from '../classificacao.js';
 import { mascaraPeso, lerNumero } from '../numeros.js';
 
+// Ficam fora da função para não se perderem ao trocar de aba.
+let lote = loteVazio();
+let editando = null; // id da entrega em edição
+let rascunho = { kg: '', data: '' }; // entrega digitada e ainda não adicionada/salva
+
 export function desenhar(container, app) {
-  const { estado } = app;
-  const aviario = estado.aviarios.find((a) => a.id === estado.prefs.aviarioLote) ?? estado.aviarios[0];
-  let lote = estado.lotes[aviario.id] ?? loteVazio();
-  let mostrarVazios = false; // erros de campo vazio só aparecem depois de tocar em Finalizar
-  let editando = null; // id da entrega em edição
-  let rascunho = { kg: '', data: '' }; // entrega digitada e ainda não adicionada/salva
   const editar = (entrega) => {
     editando = entrega?.id ?? null;
     rascunho = entrega ? { kg: entrega.kg, data: entrega.data } : { kg: '', data: '' };
   };
-
-  const guardar = (novo) => {
-    lote = novo;
-    app.alterar((e) => atualizarLote(e, aviario.id, novo), false);
-  };
+  const guardar = (novo) => { lote = novo; };
   const mudarRacao = (mudancas) => guardar({ ...lote, racao: { ...lote.racao, ...mudancas } });
 
   const texto = (nome, attrs = {}) => el('input', {
@@ -30,17 +25,9 @@ export function desenhar(container, app) {
 
   function render() {
     container.replaceChildren(
-      el('h1', {}, 'Lote atual'),
+      el('h1', {}, 'Calculadora de IEP'),
+      el('p', { class: 'nota-calc' }, 'Faz a conta na hora. Nada fica guardado.'),
       el('section', { class: 'card' },
-        campo('Aviário', el('select', {
-          id: 'c-aviario',
-          onchange: (e) => app.alterar((s) => ({ ...s, prefs: { ...s.prefs, aviarioLote: e.target.value } })),
-        }, estado.aviarios.map((a) => el('option', { value: a.id, selected: a.id === aviario.id }, a.nome)))),
-      ),
-      el('section', { class: 'card' },
-        el('div', { class: 'grade' },
-          campo('Número do lote', texto('numero', { placeholder: 'Ex.: 12' })),
-          campo('Data de alojamento', texto('dataAlojamento', { type: 'date' }), { opcional: true })),
         el('div', { class: 'grade' },
           campo('Aves alojadas', texto('alojadas', { inputmode: 'numeric' }), { erro: 'alojadas' }),
           campo('Aves mortas e descartadas', texto('mortasDescartadas', { inputmode: 'numeric' }),
@@ -60,7 +47,13 @@ export function desenhar(container, app) {
       ),
       el('section', { class: 'card' }, secaoRacao()),
       el('section', { class: 'card', id: 'resultado', 'aria-live': 'polite' }),
-      el('button', { type: 'button', class: 'primario largo', onclick: finalizar }, 'Finalizar lote'),
+      el('button', {
+        type: 'button', class: 'largo',
+        onclick: () => {
+          if (!confirmar('Limpar todos os números da calculadora?')) return;
+          lote = loteVazio(); editar(null); render();
+        },
+      }, 'Limpar'),
     );
     atualizar();
   }
@@ -151,9 +144,10 @@ export function desenhar(container, app) {
   }
 
   function atualizar() {
+    // Sem botão de finalizar: só os erros de número inválido aparecem (campo vazio não é erro aqui).
     const erros = validarLote(lote);
     container.querySelectorAll('[data-erro]').forEach((p) => {
-      const e = erros.find((x) => x.campo === p.dataset.erro && (x.tipo === 'invalido' || mostrarVazios));
+      const e = erros.find((x) => x.campo === p.dataset.erro && x.tipo === 'invalido');
       p.textContent = e ? e.mensagem : '';
     });
 
@@ -168,33 +162,10 @@ export function desenhar(container, app) {
     const caixa = container.querySelector('#resultado');
     const r = calcularLote(lote);
     if (!r) {
-      caixa.replaceChildren(el('p', { class: 'vazio' }, 'Preencha os dados do lote para ver o IEP.'));
+      caixa.replaceChildren(el('p', { class: 'vazio' }, 'Preencha os números para ver o IEP.'));
       return;
     }
     caixa.replaceChildren(blocoIep(r.iep, classificar(r.iep, app.estado.limites)), indices(r));
-  }
-
-  function finalizar() {
-    if (lote.racao.modo === 'entregas' && (editando || rascunho.kg.trim())) {
-      const kgEntrada = container.querySelector('#c-entrega-kg');
-      kgEntrada.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      kgEntrada.focus({ preventScroll: true });
-      app.avisar(editando ? 'Toque em "Salvar entrega" ou "Cancelar" antes de finalizar.' : 'Toque em "Adicionar entrega" ou apague o valor antes de finalizar.');
-      return;
-    }
-    mostrarVazios = true;
-    atualizar();
-    const primeiroErro = [...container.querySelectorAll('[data-erro]')].find((p) => p.textContent);
-    if (primeiroErro) {
-      (primeiroErro.closest('.campo') ?? primeiroErro).scrollIntoView({ behavior: 'smooth', block: 'center' });
-      app.avisar('Confira os campos marcados.');
-      return;
-    }
-    const qual = lote.numero.trim() ? `o lote ${lote.numero.trim()}` : 'o lote';
-    if (!confirmar(`Finalizar ${qual} do ${aviario.nome}? Ele vai para o histórico e a tela será limpa.`)) return;
-    app.alterar((e) => finalizarLote(e, aviario.id, new Date().toISOString()));
-    window.scrollTo(0, 0);
-    app.avisar('Lote finalizado e enviado para o histórico.');
   }
 
   render();

@@ -49,7 +49,7 @@ function secaoAviarios(app) {
     el('button', {
       type: 'button', class: 'pequeno perigo',
       onclick: () => {
-        if (!confirmar(`Excluir o ${a.nome}? O lote em andamento e todo o histórico dele serão apagados.`)) return;
+        if (!confirmar(`Excluir o ${a.nome}? Todos os lotes dele serão apagados.`)) return;
         app.alterar((e) => excluirAviario(e, a.id));
         app.avisar(`${a.nome} excluído.`);
       },
@@ -103,7 +103,7 @@ function secaoLimites(app) {
     linha('medio', 'Médio', me),
     linha('ruim', 'Ruim', ruim),
     erro,
-    el('p', { class: 'dica', style: 'margin:0 0 12px' }, 'Mudar os limites não altera a classificação dos lotes já finalizados.'),
+    el('p', { class: 'dica', style: 'margin:0 0 12px' }, 'A classificação de todos os lotes acompanha os limites escolhidos aqui.'),
     el('div', { class: 'botoes' },
       el('button', {
         type: 'button',
