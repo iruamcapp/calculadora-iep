@@ -32,7 +32,7 @@ test('lê o acerto limpo', () => {
   for (const [k, v] of Object.entries(esperado)) assert.equal(r.campos[k], v, k);
   assert.equal(r.campos.idadeEditada, true);
   assert.deepEqual(r.naoLidos, []);
-  assert.deepEqual(r.impressos, { conversao: 1.488, mortalidadePct: 5, mortes: 2000, valorNota: 70123.45, aviario: '02' });
+  assert.deepEqual(r.impressos, { conversao: 1.488, mortalidadePct: 5, mortes: 2000, valorNota: 70123.45, valorPorAveNota: 1.8453, gmd: 77.02, aviario: '02' });
 });
 
 test('tolera erros típicos da leitura', () => {
@@ -79,15 +79,15 @@ test('conferência: dígito trocado na ração marca ração, peso e entregues',
 test('conferência: mortes que não batem marcam pintos e entregues', async () => {
   const { conferirAcerto } = await import('../js/acerto.js');
   const r = lerAcerto(acertoLimpo);
-  // entregues lido 36.000 em vez de 38.000: CA também muda, então ração e peso entram junto
-  assert.deepEqual(conferirAcerto({ ...r.campos, entregues: '36.000' }, r.impressos).sort(), ['entregues', 'pesoDigitos', 'pintos', 'racaoKg']);
+  // entregues lido 36.000 em vez de 38.000: a conversão e o valor por ave também deixam de bater
+  assert.deepEqual(conferirAcerto({ ...r.campos, entregues: '36.000' }, r.impressos).sort(), ['entregues', 'pesoBrutoKg', 'pesoDigitos', 'pintos', 'racaoKg', 'valorRecebido']);
   assert.deepEqual(conferirAcerto({ ...r.campos, pintos: '46.000' }, r.impressos).sort(), ['entregues', 'pintos']);
 });
 
 test('conferência: idade longe das datas marca datas e idade', async () => {
   const { conferirAcerto } = await import('../js/acerto.js');
   const r = lerAcerto(acertoLimpo);
-  assert.deepEqual(conferirAcerto({ ...r.campos, idade: '48,25' }, r.impressos).sort(), ['dataAlojamento', 'dataCarregamento', 'idade']);
+  assert.deepEqual(conferirAcerto({ ...r.campos, idade: '48,25' }, r.impressos).sort(), ['dataAlojamento', 'dataCarregamento', 'idade', 'pesoDigitos']);
 });
 
 test('conferência: valor diferente da nota marca o valor', async () => {
@@ -99,6 +99,66 @@ test('conferência: valor diferente da nota marca o valor', async () => {
 test('conferência: sem o número impresso, a conta não marca nada', async () => {
   const { conferirAcerto } = await import('../js/acerto.js');
   const r = lerAcerto(acertoLimpo);
-  const semImpressos = { conversao: null, mortalidadePct: null, mortes: null, valorNota: null, aviario: null };
-  assert.deepEqual(conferirAcerto({ ...r.campos, racaoKg: '178.300,00', valorRecebido: '1,00' }, semImpressos), []);
+  const semImpressos = { conversao: null, mortalidadePct: null, mortes: null, valorNota: null, valorPorAveNota: null, aviario: null };
+  assert.deepEqual(conferirAcerto({ ...r.campos, racaoKg: '178.300,00', valorRecebido: '1,00', valorPorAve: '', iepAurora: '' }, semImpressos), []);
+});
+
+const trocar = (de, para) => acertoLimpo.replace(de, para);
+
+test('índice com rótulo lido torto', () => {
+  assert.equal(lerAcerto(trocar('Índice eficiência.......: 512', 'fndice eficiâência.......: 512')).campos.iepAurora, '512');
+});
+
+test('número lido com letras não vira outro número', () => {
+  assert.equal(lerAcerto(trocar('Índice eficiência.......: 512', 'Índice eficiência.......: so6')).campos.iepAurora, '');
+});
+
+test('índice e idade fora do comum ficam em branco', () => {
+  assert.equal(lerAcerto(trocar('eficiência.......: 512', 'eficiência.......: 5124')).campos.iepAurora, '');
+  const r = lerAcerto(trocar('Idade do lote...........: 40,25', 'Idade do lote...........: 4,25'));
+  assert.equal(r.campos.idade, '');
+  assert.ok(r.naoLidos.includes('idade'));
+});
+
+test('idade com rótulo torto', () => {
+  assert.equal(lerAcerto(trocar('Idade do lote...........: 40,25', 'Tdade do lote..iliccco 40, 25')).campos.idade, '40,25');
+});
+
+test('sexo com a primeira letra perdida', () => {
+  assert.equal(lerAcerto(trocar('Sexo....................: MACHO', 'SEXO. iii ao! ISTO')).campos.sexo, 'MISTO');
+});
+
+test('linha da nota sem o cabeçalho ainda é achada', () => {
+  const r = lerAcerto(trocar('Numero de aves Valor por ave Valor total da nota\n', ''));
+  assert.equal(r.impressos.valorNota, 70123.45);
+  assert.equal(r.impressos.valorPorAveNota, 1.8453);
+});
+
+test('conferência: valor com dígito trocado e sem a nota é pego pelo valor por ave', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  const semNota = { ...r.impressos, valorNota: null };
+  assert.deepEqual(conferirAcerto({ ...r.campos, valorRecebido: '40.123,45' }, semNota), ['valorRecebido']);
+  assert.deepEqual(conferirAcerto({ ...r.campos, valorRecebido: '40.123,45' }, { ...semNota, valorPorAveNota: null }), ['valorRecebido']);
+});
+
+test('conferência: mortes lidas erradas não marcam se a porcentagem bate', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  assert.deepEqual(conferirAcerto(r.campos, { ...r.impressos, mortes: 20004 }), []);
+});
+
+test('conferência: índice da Aurora longe da conta do app marca o índice', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  assert.deepEqual(conferirAcerto({ ...r.campos, iepAurora: '412' }, r.impressos), ['iepAurora']);
+});
+
+test('conferência: peso que não bate com peso bruto e crescimento diário é marcado', async () => {
+  const { conferirAcerto } = await import('../js/acerto.js');
+  const r = lerAcerto(acertoLimpo);
+  assert.equal(r.impressos.gmd, 77.02);
+  const marcados = conferirAcerto({ ...r.campos, pesoDigitos: '2100', iepAurora: '' }, { ...r.impressos, conversao: null });
+  assert.ok(marcados.includes('pesoDigitos'), marcados.join());
+  assert.ok(marcados.includes('pesoBrutoKg'), marcados.join());
 });
