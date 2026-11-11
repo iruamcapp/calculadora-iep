@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para funcionar sem internet.
 // Ao mudar qualquer arquivo do app, aumente a versão do CACHE para os celulares baixarem a nova versão.
-const CACHE = 'iep-v3';
+const CACHE = 'iep-v4';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -13,9 +13,15 @@ const ARQUIVOS = [
   './js/classificacao.js',
   './js/estado.js',
   './js/backup.js',
+  './js/lancamento.js',
+  './js/estatisticas.js',
+  './js/vendor/gsap.min.js',
   './js/ui/comum.js',
-  './js/ui/lote.js',
-  './js/ui/historico.js',
+  './js/ui/lotes.js',
+  './js/ui/formulario-lote.js',
+  './js/ui/estatisticas.js',
+  './js/ui/grafico.js',
+  './js/ui/calculadora.js',
   './js/ui/configuracoes.js',
 ];
 

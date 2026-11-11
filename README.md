@@ -1,11 +1,11 @@
-# Calculadora de IEP
+# Lotes e IEP
 
-Web app (PWA) para o produtor calcular o **Índice de Eficiência Produtiva** dos lotes de frango de corte, por aviário.
+Web app (PWA) para o produtor de frango de corte guardar o **histórico dos lotes** (lançados a partir do acerto da integradora), ver **estatísticas, gráficos e comparações** (lote contra lote, ano contra ano, melhor e pior lote, valor recebido) e calcular o **Índice de Eficiência Produtiva**, por aviário.
 Funciona no celular, pode ser instalado na tela inicial e funciona sem internet. Os dados ficam salvos só no aparelho.
 
 `IEP = (Viabilidade % × Peso médio kg) ÷ (Idade dias × Conversão alimentar) × 100`
 
-Desenho completo: [docs/superpowers/specs/2026-11-11-app-iep-design.md](docs/superpowers/specs/2026-11-11-app-iep-design.md)
+Desenho: [calculadora](docs/superpowers/specs/2026-11-11-app-iep-design.md) · [lotes e estatísticas](docs/superpowers/specs/2026-11-11-historico-estatisticas-design.md)
 
 ## Rodar no computador
 
@@ -23,8 +23,11 @@ npm test
 
 ## Estrutura
 
-- `js/numeros.js`, `js/calculo.js`, `js/classificacao.js`, `js/estado.js`, `js/backup.js`: regras do app, sem tela, testadas em `tests/`
-- `js/ui/`: as três abas (Lote atual, Histórico, Configurações)
+- `js/numeros.js`, `js/calculo.js`, `js/classificacao.js`, `js/lancamento.js`, `js/estatisticas.js`, `js/estado.js`, `js/backup.js`: regras do app, sem tela, testadas em `tests/`
+- `js/ui/`: as quatro abas (Lotes, Estatísticas, Calculadora, Configurações)
+- `js/vendor/gsap.min.js`: GSAP 3.13.0 (animações dos gráficos), guardada no app e carregada só na aba Estatísticas
+- `tools/conferir-lotes.js`: confere as contas das estatísticas com uma planilha de lotes reais (que fica fora do git)
+- Dados: versão 2 no aparelho; dados da versão 1 (calculadora antiga) são migrados sozinhos ao abrir
 - `js/app.js`: guarda o estado, salva no aparelho e troca de aba
 - `sw.js`: cache para funcionar offline. **Ao publicar uma mudança, aumente a versão de `CACHE`** e, se criar um arquivo novo, inclua-o na lista.
 
