@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rascunho das telas</title>
+<link rel="stylesheet" href="../../css/estilo.css">
+<style>
+  /* Só para o rascunho: mostra cada tela dentro de um "celular". */
+  body { padding: 24px 16px 48px; }
+  .intro { max-width: 760px; margin: 0 auto 24px; }
+  .intro h1 { margin-bottom: 6px; }
+  .intro p { color: var(--muted); margin: 0; }
+  .galeria { display: flex; flex-wrap: wrap; gap: 32px 24px; justify-content: center; align-items: flex-start; }
+  .quadro { width: 375px; max-width: 100%; }
+  .quadro > h2 { font-size: 1rem; margin: 0 0 4px; }
+  .quadro > p { color: var(--muted); font-size: .88rem; margin: 0 0 10px; min-height: 2.6em; }
+  .celular { position: relative; height: 760px; border: 1px solid var(--line); border-radius: 28px; overflow: hidden; background: var(--bg); box-shadow: 0 8px 28px rgb(0 0 0 / .08); }
+  .celular main { height: 100%; overflow-y: auto; padding-bottom: calc(var(--abas-altura) + 24px); }
+  .celular .abas { position: absolute; grid-template-columns: repeat(4, 1fr); }
+
+  /* ---- Elementos novos propostos ---- */
+  .topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .topo h1 { margin: 0; }
+  .faltando { border-left: 4px solid var(--medio); }
+  .faltando p { margin: 0 0 10px; }
+  .faltando strong { color: var(--medio); }
+
+  .lotes { list-style: none; padding: 0; margin: 0; }
+  .lote { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .lote .num { font-size: 1.9rem; font-weight: 800; line-height: 1; text-align: center; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .lote .num small { display: block; font-size: .68rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  .lote .meio span { display: block; color: var(--muted); font-size: .85rem; }
+  .lote .meio b { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+  .lote .dir { text-align: right; }
+  .lote .dir b { display: block; font-size: 1.35rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .lote.incompleto .meio b { color: var(--medio); font-size: .92rem; font-weight: 600; }
+  .marca { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+  .idade-auto { color: var(--muted); font-size: .82rem; margin: 4px 0 0; }
+  .previa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+  .previa .indice strong { font-size: 1rem; }
+  details.mais summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 4px 0; }
+  details.mais[open] summary { margin-bottom: 12px; }
+
+  .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .filtros select { min-height: 42px; font-size: .95rem; }
+  .resumo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .resumo .grande { grid-column: 1 / -1; }
+  .resumo .grande strong { font-size: 1.6rem; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  table.anos td { white-space: nowrap; }
+  table.anos td:first-child { white-space: normal; }
+  .chips button { min-height: 36px; padding: 6px 12px; font-size: .86rem; border-radius: 999px; white-space: nowrap; }
+  .chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .tocado { margin: 8px 0 0; font-size: .9rem; }
+
+  table.anos { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  table.anos th, table.anos td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+  table.anos th:first-child, table.anos td:first-child { text-align: left; }
+  table.anos th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+  table.anos .and { color: var(--muted); font-size: .75rem; display: block; font-weight: 400; }
+
+  .ranking { list-style: none; padding: 0; margin: 0; counter-reset: pos; }
+  .ranking li { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); counter-increment: pos; }
+  .ranking li::before { content: counter(pos) "º"; color: var(--muted); font-size: .85rem; }
+  .ranking li b { font-variant-numeric: tabular-nums; }
+  .ranking li.melhor { color: var(--bom); }
+  .ranking li.pior { color: var(--ruim); }
+  .ranking li em { font-style: normal; font-size: .78rem; margin-left: 6px; }
+
+  .comparar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  table.lado { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+  table.lado th, table.lado td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+  table.lado th:first-child, table.lado td:first-child { text-align: left; color: var(--muted); font-weight: 400; }
+  .sobe { color: var(--bom); font-weight: 700; }
+  .desce { color: var(--ruim); font-weight: 700; }
+
+  .nota-calc { color: var(--muted); font-size: .9rem; margin: -8px 0 16px; }
+
+  /* ---- Gráficos: cores conferidas para daltonismo (azul x laranja) ---- */
+  :root { --g-melhor: #1565c0; --g-pior: #c2410c; --g-barra: #a9c2b4; --g-grade: #e6ebe7; --ease-saida: cubic-bezier(0.23, 1, 0.32, 1); }
+  @media (prefers-color-scheme: dark) { :root { --g-melhor: #4f8fd9; --g-pior: #d9692e; --g-barra: #3d5247; --g-grade: #26302b; } }
+  .grafico svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+  .grafico .barra { fill: var(--g-barra); transition: opacity .15s; }
+  .grafico .barra.melhor, .grafico .ponto.melhor { fill: var(--g-melhor); }
+  .grafico .barra.pior, .grafico .ponto.pior { fill: var(--g-pior); }
+  .grafico .barra.andamento { fill: transparent; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .grafico .linha-serie { fill: none; stroke: var(--g-barra); stroke-width: 2; stroke-linejoin: round; }
+  .grafico .ponto { fill: var(--card); stroke: var(--muted); stroke-width: 2; }
+  .grafico .ponto.melhor, .grafico .ponto.pior { stroke: var(--card); }
+  .grafico .grade line { stroke: var(--g-grade); stroke-width: 1; }
+  .grafico .grade text { fill: var(--muted); font-size: 10px; }
+  .grafico .media { stroke: var(--text); stroke-dasharray: 4 4; stroke-width: 1.2; }
+  .grafico text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .grafico text.valor { fill: var(--text); font-weight: 700; }
+  .grafico text.palavra { font-size: 10px; }
+  .grafico .alvo { fill: transparent; cursor: pointer; outline: none; }
+  .grafico .alvo:focus-visible { stroke: var(--accent); stroke-width: 2; }
+  .grafico svg.com-escolha .marca-dado:not(.escolhida) { opacity: .35; }
+  .grafico .bolha rect { fill: var(--text); }
+  .grafico .bolha text { fill: var(--bg); font-weight: 700; font-size: 12px; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: .8rem; margin-top: 8px; }
+  .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .resumo .indice strong { font-variant-numeric: normal; }
+
+  /* ---- Movimento (GSAP faz os gráficos; aqui só o que é CSS) ---- */
+  button { transition: transform 160ms var(--ease-saida); }
+  button:active { transform: scale(0.97); }
+  .ranking li { position: relative; isolation: isolate; }
+  .ranking li .fundo { position: absolute; left: 28px; right: 90px; top: 6px; bottom: 6px; z-index: -1; border-radius: 6px; background: color-mix(in srgb, var(--accent) 14%, transparent); transform-origin: left; transform: scaleX(0); }
+  .ranking li.melhor .fundo { background: color-mix(in srgb, var(--g-melhor) 22%, transparent); }
+  .ranking li.pior .fundo { background: color-mix(in srgb, var(--g-pior) 22%, transparent); }
+  .ranking li.melhor em, .ranking li.melhor b { color: var(--g-melhor); }
+  .ranking li.pior em, .ranking li.pior b { color: var(--g-pior); }
+  .ranking li span { padding-left: 6px; }
+  .duelo { display: grid; gap: 14px; }
+  .duelo .item > span { display: block; font-size: .88rem; font-weight: 600; margin-bottom: 4px; }
+  .duelo .linha { display: grid; grid-template-columns: 54px 1fr 104px; gap: 8px; align-items: center; font-size: .86rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .duelo .linha + .linha { margin-top: 3px; }
+  .duelo .trilho { height: 12px; border-radius: 6px; background: var(--bg); overflow: hidden; }
+  .duelo .trilho i { display: block; height: 100%; width: 100%; border-radius: 6px; background: var(--muted); opacity: .5; transform-origin: left; transform: scaleX(0); transition: background-color .3s; }
+  .duelo .b { color: var(--text); }
+  .duelo .b .trilho i { opacity: 1; background: var(--g-barra); }
+  .duelo .b.melhorou .trilho i { background: var(--g-melhor); }
+  .duelo .b.piorou .trilho i { background: var(--g-pior); }
+  .duelo .linha b { text-align: right; }
+  .duelo .melhorou b { color: var(--g-melhor); }
+  .duelo .piorou b { color: var(--g-pior); }
+  .duelo .linha b small { display: block; font-weight: 400; font-size: .74rem; }
+  details.mais .miolo { overflow: hidden; }
+  @media (prefers-reduced-motion: reduce) {
+    button, button:active { transition: none; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Rascunho das telas novas</h1>
+  <p>Os números são inventados, só para mostrar como fica. Nada aqui funciona de verdade: é para você ver o jeito das telas antes de eu construir.</p>
+</div>
+
+
+<div class="galeria">
+
+<!-- ============ 1. LOTES ============ -->
+<section class="quadro">
+  <h2>1. Aba Lotes</h2>
+  <p>A tela que abre primeiro. O número grande é o do lote. Quando falta um lote na sequência, aparece o aviso no topo.</p>
+  <div class="celular"><main>
+    <div class="topo"><h1>Lotes</h1><button class="primario">+ Lançar lote</button></div>
+
+    <section class="card faltando">
+      <p><strong>Falta o lote 13</strong> do Aviário 1. Ele existiu?</p>
+      <div class="botoes"><button class="pequeno primario">Lançar o lote 13</button><button class="pequeno" id="naoExiste">Não existe</button></div>
+    </section>
+
+    <section class="card" style="padding:12px 16px">
+      <div class="campo"><label for="f1">Aviário</label><select id="f1"><option>Todos os aviários</option><option>Aviário 1</option><option>Aviário 2</option></select></div>
+    </section>
+
+    <ul class="lotes">
+      <li class="lote"><div class="num">18<small>Aviário 1</small></div>
+        <div class="meio"><span>Carregado em 14/03/2026</span><b>R$ 69.400</b></div>
+        <div class="dir"><b class="n-excelente">527</b><span class="selo mini n-excelente">Excelente</span></div></li>
+      <li class="lote"><div class="num">17<small>Aviário 1</small></div>
+        <div class="meio"><span>Carregado em 20/01/2026</span><b>R$ 58.900</b></div>
+        <div class="dir"><b class="n-excelente">486</b><span class="selo mini n-excelente">Excelente</span></div></li>
+      <li class="lote"><div class="num">16<small>Aviário 1</small></div>
+        <div class="meio"><span>Carregado em 02/12/2025</span><b>R$ 63.000</b></div>
+        <div class="dir"><b class="n-excelente">503</b><span class="selo mini n-excelente">Excelente</span></div></li>
+      <li class="lote"><div class="num">15<small>Aviário 1</small></div>
+        <div class="meio"><span>Carregado em 08/10/2025</span><b>R$ 72.500</b></div>
+        <div class="dir"><b class="n-excelente">548</b><span class="selo mini n-excelente">Excelente</span></div></li>
+      <li class="lote"><div class="num">14<small>Aviário 1</small></div>
+        <div class="meio"><span>Carregado em 11/08/2025</span><b>R$ 66.800</b></div>
+        <div class="dir"><b class="n-excelente">515</b><span class="selo mini n-excelente">Excelente</span></div></li>
+      <li class="lote incompleto"><div class="num">9<small>Aviário 1</small></div>
+        <div class="meio"><span>Finalizado na calculadora antiga</span><b>Falta o valor recebido</b></div>
+        <div class="dir"><b class="n-bom">401</b><span class="marca">IEP calculado pelo app</span></div></li>
+    </ul>
+  </main>
+  <nav class="abas" aria-label="Abas">
+    <button aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h16v2H4z"/></svg>Lotes</button>
+    <button><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Estatísticas</button>
+    <button><svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 3v4h10V5zm0 7v2h2v-2zm4 0v2h2v-2zm4 0v6h2v-6zm-8 4v2h2v-2zm4 0v2h2v-2z"/></svg>Calculadora</button>
+    <button><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>Configurações</button>
+  </nav></div>
+</section>
+
+<!-- ============ 2. LANÇAR LOTE ============ -->
+<section class="quadro">
+  <h2>2. Lançar lote</h2>
+  <p>Os campos seguem a ordem do acerto da Aurora. A idade é preenchida pelas datas, e os números do lote aparecem enquanto você digita.</p>
+  <div class="celular"><main>
+    <div class="topo"><h1>Lançar lote</h1><button class="pequeno">Cancelar</button></div>
+    <section class="card">
+      <div class="grade">
+        <div class="campo"><label for="a1">Aviário</label><select id="a1"><option>Aviário 1</option></select></div>
+        <div class="campo"><label for="a2">Número do lote</label><input id="a2" value="19"></div>
+      </div>
+      <div class="grade">
+        <div class="campo"><label for="a3">Data de alojamento</label><input id="a3" type="date" value="2026-04-02"></div>
+        <div class="campo"><label for="a4">Início do carregamento</label><input id="a4" type="date" value="2026-05-12"></div>
+      </div>
+      <div class="campo"><label for="a5">Idade do lote (dias)</label><input id="a5" value="40"><p class="idade-auto">Calculada pelas datas. Pode corrigir pela do acerto (ex.: 39,68).</p></div>
+      <div class="grade">
+        <div class="campo"><label for="a6">Pintos alojados</label><input id="a6" value="39.000" inputmode="numeric"></div>
+        <div class="campo"><label for="a7">Frangos entregues</label><input id="a7" value="37.650" inputmode="numeric"></div>
+      </div>
+      <div class="grade">
+        <div class="campo"><label for="a8">Peso médio (kg)</label><input id="a8" value="3,105" inputmode="numeric"></div>
+        <div class="campo"><label for="a9">Ração consumida (kg)</label><input id="a9" value="172.400" inputmode="numeric"></div>
+      </div>
+      <div class="campo"><label for="a10">Valor recebido (R$)</label><input id="a10" value="67.250,40" inputmode="decimal"><p class="dica">O "Total pagar c/ contribuições" do acerto.</p></div>
+    </section>
+
+    <section class="card">
+      <h2>Como ficou o lote</h2>
+      <div class="previa">
+        <div class="indice"><span>Mortalidade</span><strong>3,46 %</strong></div>
+        <div class="indice"><span>Conversão</span><strong>1,475</strong></div>
+        <div class="indice"><span>IEP do app</span><strong>509</strong></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <details class="mais">
+        <summary>Mais detalhes do acerto (opcional)</summary><div class="miolo">
+        <div class="campo"><label for="b1">Índice eficiência da Aurora</label><input id="b1" value="519"><p class="dica">Se preencher, é este que vale nas estatísticas.</p></div>
+        <div class="grade">
+          <div class="campo"><label for="b2">Linhagem</label><select id="b2"><option>ROSS</option></select></div>
+          <div class="campo"><label for="b3">Sexo</label><select id="b3"><option>Macho</option></select></div>
+        </div>
+        <p class="dica">E mais: conversão ajustada, mortalidade ajustada, condenações, peso bruto, valor por ave, preço por kg, troca de cama e observações.</p></div>
+      </details>
+    </section>
+
+    <button class="primario largo">Salvar lote</button>
+  </main>
+  <nav class="abas" aria-label="Abas">
+    <button aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h16v2H4z"/></svg>Lotes</button>
+    <button><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Estatísticas</button>
+    <button><svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 3v4h10V5zm0 7v2h2v-2zm4 0v2h2v-2zm4 0v6h2v-6zm-8 4v2h2v-2zm4 0v2h2v-2z"/></svg>Calculadora</button>
+    <button><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7 1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>Configurações</button>
+  </nav></div>
+</section>
+
+<!-- ============ 3. ESTATÍSTICAS (topo) ============ -->
+<section class="quadro">
+  <h2>3. Estatísticas: resumo e lote a lote</h2>
+  <p>Escolha o que ver no gráfico. Azul é o melhor lote, laranja o pior, e a linha tracejada é a média. Toque numa barra ou ponto para ver o lote.</p>
+  <div class="celular"><main>
+    <h1>Estatísticas</h1>
+    <div class="filtros">
+      <select aria-label="Aviário"><option>Todos os aviários</option></select>
+      <select aria-label="Período"><option>Todos os anos</option><option>2026</option><option>2025</option><option>2024</option></select>
+    </div>
+    <section class="card">
+      <div class="resumo">
+        <div class="indice grande"><span>Recebido no período (8 lotes)</span><strong data-conta="492200" data-fmt="rs">R$ 492.200</strong></div>
+        <div class="indice"><span>Média por lote</span><strong data-conta="61525" data-fmt="rs">R$ 61.525</strong></div>
+        <div class="indice"><span>IEP médio</span><strong data-conta="497" data-fmt="int">497</strong></div>
+        <div class="indice"><span>Conversão média</span><strong data-conta="1.488" data-fmt="d3">1,488</strong></div>
+        <div class="indice"><span>Mortalidade média</span><strong data-conta="4.12" data-fmt="pct">4,12 %</strong></div>
+      </div>
+    </section>
+    <section class="card grafico">
+      <h2>Lote a lote</h2>
+      <div class="chips" role="group" aria-label="O que mostrar">
+        <button aria-pressed="true" data-m="valor">Valor recebido</button>
+        <button aria-pressed="false" data-m="iep">IEP</button>
+        <button aria-pressed="false" data-m="ca">Conversão</button>
+        <button aria-pressed="false" data-m="mort">Mortalidade</button>
+        <button aria-pressed="false" data-m="peso">Peso médio</button>
+      </div>
+      <div id="graficoLotes"></div>
+      <div class="legenda"><span><i style="background:var(--g-melhor)"></i>Melhor</span><span><i style="background:var(--g-pior)"></i>Pior</span><span><i style="border-top:2px dashed var(--text);height:0;border-radius:0"></i>Média</span></div>
+      <p class="tocado" id="tocado">Lote 15: R$ 72.500 (o melhor)</p>
+    </section>
+  </main>
+  <nav class="abas" aria-label="Abas">
+    <button><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h16v2H4z"/></svg>Lotes</button>
+    <button aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Estatísticas</button>
+    <button><svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 3v4h10V5zm0 7v2h2v-2zm4 0v2h2v-2zm4 0v6h2v-6zm-8 4v2h2v-2zm4 0v2h2v-2z"/></svg>Calculadora</button>
+    <button><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7 1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>Configurações</button>
+  </nav></div>
+</section>
+
+<!-- ============ 4. ESTATÍSTICAS (baixo) ============ -->
+<section class="quadro">
+  <h2>4. Estatísticas: anos, ranking e comparar</h2>
+  <p>Continuação da mesma tela, rolando para baixo. O ano que ainda não acabou fica mais claro.</p>
+  <div class="celular"><main>
+    <section class="card grafico">
+      <h2>Ano contra ano</h2>
+      <div id="graficoAnos"></div>
+      <table class="anos">
+        <thead><tr><th>Ano</th><th>Lotes</th><th>Média/lote</th><th>IEP</th><th>Conv.</th><th>Mort.</th></tr></thead>
+        <tbody>
+          <tr><td>2024</td><td>3</td><td>R$ 53.870</td><td>466</td><td>1,512</td><td>4,9 %</td></tr>
+          <tr><td>2025</td><td>3</td><td>R$ 67.433</td><td>522</td><td>1,463</td><td>3,6 %</td></tr>
+          <tr><td>2026<span class="and">em andamento</span></td><td>2</td><td>R$ 64.150</td><td>507</td><td>1,490</td><td>3,9 %</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Do melhor para o pior</h2>
+      <div class="chips" role="group" aria-label="Ordenar por">
+        <button aria-pressed="true" data-r="valor">Valor recebido</button><button aria-pressed="false" data-r="iep">IEP</button>
+      </div>
+      <ol class="ranking" id="ranking"></ol>
+    </section>
+
+    <section class="card">
+      <h2>Comparar 2 lotes</h2>
+      <div class="comparar">
+        <select aria-label="Primeiro lote" id="cmpA"></select>
+        <select aria-label="Segundo lote" id="cmpB"></select>
+      </div>
+      <div id="cmp"></div>
+      <p class="dica">Verde é melhor e vermelho é pior. Na conversão e na mortalidade, menor é melhor.</p>
+    </section>
+  </main>
+  <nav class="abas" aria-label="Abas">
+    <button><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h16v2H4z"/></svg>Lotes</button>
+    <button aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Estatísticas</button>
+    <button><svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 3v4h10V5zm0 7v2h2v-2zm4 0v2h2v-2zm4 0v6h2v-6zm-8 4v2h2v-2zm4 0v2h2v-2z"/></svg>Calculadora</button>
+    <button><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7 1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>Configurações</button>
+  </nav></div>
+</section>
+
+<!-- ============ 5. CALCULADORA ============ -->
+<section class="quadro">
+  <h2>5. Calculadora</h2>
+  <p>A conta de IEP de hoje, só que sem guardar nada: sem aviário, sem número do lote e sem "Finalizar lote".</p>
+  <div class="celular"><main>
+    <h1>Calculadora de IEP</h1>
+    <p class="nota-calc">Faz a conta na hora. Nada fica guardado.</p>
+    <section class="card">
+      <div class="grade">
+        <div class="campo"><label for="c1">Aves alojadas</label><input id="c1" value="20000"></div>
+        <div class="campo"><label for="c2">Aves mortas e descartadas</label><input id="c2" value="700"></div>
+      </div>
+      <div class="grade">
+        <div class="campo"><label for="c3">Peso médio (kg)</label><input id="c3" value="2,902"></div>
+        <div class="campo"><label for="c4">Idade média de abate (dias)</label><input id="c4" value="42"></div>
+      </div>
+      <div class="campo"><label for="c5">Ração consumida (kg)</label><input id="c5" value="95.200"><p class="dica">Também dá para somar entrega por entrega, como hoje.</p></div>
+    </section>
+    <section class="card">
+      <div class="iep"><div class="iep-rotulo">IEP</div><div class="iep-valor n-bom">392</div><div class="selo n-bom">Bom</div></div>
+      <div class="indices">
+        <div class="indice"><span>Viabilidade</span><strong>96,50 %</strong></div>
+        <div class="indice"><span>Mortalidade</span><strong>3,50 %</strong></div>
+        <div class="indice"><span>Conversão alimentar</span><strong>1,700</strong></div>
+        <div class="indice"><span>Ganho médio diário</span><strong>69,1 g/dia</strong></div>
+      </div>
+    </section>
+  </main>
+  <nav class="abas" aria-label="Abas">
+    <button><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h16v2H4z"/></svg>Lotes</button>
+    <button><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Estatísticas</button>
+    <button aria-current="page"><svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 3v4h10V5zm0 7v2h2v-2zm4 0v2h2v-2zm4 0v6h2v-6zm-8 4v2h2v-2zm4 0v2h2v-2z"/></svg>Calculadora</button>
+    <button><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7 1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>Configurações</button>
+  </nav></div>
+</section>
+
+</div>
+
+<script src="../../js/vendor/gsap.min.js"></script>
+<script>
+// Só para o rascunho: números inventados. Movimento feito com GSAP, sempre curto,
+// e só com "aparecer/sumir" quando o aparelho pede para reduzir movimento.
+const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hover = matchMedia('(hover: hover) and (pointer: fine)').matches;
+gsap.defaults({ ease: 'power3.out', duration: 0.3 });
+const T = (s) => (reduz ? 0 : s); // duração de movimento; vira 0 com "reduzir movimento"
+const br = (v, c = 0) => v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+
+const lotes = [
+  { n: 10, ano: 2024, valor: 54100, iep: 470, ca: 1.531, mort: 5.4, peso: 3.002, idade: 42 },
+  { n: 11, ano: 2024, valor: 60200, iep: 495, ca: 1.498, mort: 4.1, peso: 3.051, idade: 41 },
+  { n: 12, ano: 2024, valor: 47300, iep: 432, ca: 1.560, mort: 6.2, peso: 2.910, idade: 43 },
+  { n: 14, ano: 2025, valor: 66800, iep: 515, ca: 1.470, mort: 3.6, peso: 3.120, idade: 41 },
+  { n: 15, ano: 2025, valor: 72500, iep: 548, ca: 1.431, mort: 3.1, peso: 3.210, idade: 40 },
+  { n: 16, ano: 2025, valor: 63000, iep: 503, ca: 1.488, mort: 4.0, peso: 3.080, idade: 41 },
+  { n: 17, ano: 2026, valor: 58900, iep: 486, ca: 1.512, mort: 3.2, peso: 3.010, idade: 41 },
+  { n: 18, ano: 2026, valor: 69400, iep: 527, ca: 1.455, mort: 4.05, peso: 3.180, idade: 41 },
+];
+// Valor e IEP: barras a partir do zero. Conversão, mortalidade e peso variam pouco: pontos ligados.
+const MEDIDAS = {
+  valor: { nome: 'Valor recebido', forma: 'barras', menor: false, curto: (v) => br(v / 1000) + ' mil', eixo: (v) => br(v / 1000) + ' mil', longo: (v) => 'R$ ' + br(v) },
+  iep: { nome: 'IEP', forma: 'barras', menor: false, curto: (v) => br(v), eixo: (v) => br(v), longo: (v) => br(v) },
+  ca: { nome: 'Conversão', forma: 'linha', menor: true, curto: (v) => br(v, 3), eixo: (v) => br(v, 2), longo: (v) => br(v, 3) },
+  mort: { nome: 'Mortalidade', forma: 'linha', menor: true, curto: (v) => br(v, 1) + '%', eixo: (v) => br(v, 1) + '%', longo: (v) => br(v, 2) + ' %' },
+  peso: { nome: 'Peso médio', forma: 'linha', menor: false, curto: (v) => br(v, 2), eixo: (v) => br(v, 2), longo: (v) => br(v, 3) + ' kg' },
+  idade: { nome: 'Idade', menor: true, longo: (v) => br(v) + ' dias' },
+};
+
+// ---------- Gráfico: barras ou pontos ligados, que mudam de forma suavemente ----------
+const NS = 'http://www.w3.org/2000/svg';
+const no = (tag, a = {}, txt) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (txt != null) n.textContent = txt; return n; };
+
+function criarGrafico(alvo, { A = 210 } = {}) {
+  const L = 340, esq = 34, topo = 36, base = 22, alt = A - topo - base;
+  const svg = no('svg', { viewBox: `0 0 ${L} ${A}`, role: 'img' });
+  const grade = no('g', { class: 'grade' }), gBarras = no('g'), gLinha = no('g', { opacity: 0 });
+  const caminho = no('path', { class: 'linha-serie' });
+  gLinha.append(caminho);
+  const media = no('line', { x1: esq, x2: L, class: 'media', opacity: 0 });
+  const gRotulos = no('g'), gAlvos = no('g');
+  const bolha = no('g', { class: 'bolha', opacity: 0 });
+  const bolhaFundo = no('rect', { rx: 6, height: 22 }), bolhaTexto = no('text', { 'text-anchor': 'middle' });
+  bolha.append(bolhaFundo, bolhaTexto);
+  svg.append(grade, gBarras, gLinha, media, gRotulos, bolha, gAlvos);
+  alvo.replaceChildren(svg);
+
+  const escala = { lo: 0, hi: 1, media: 0 };
+  let pts = [], marcas = [], opcoes, forma = null, escolhida = null;
+  const yDe = (v) => topo + alt - ((v - escala.lo) / (escala.hi - escala.lo)) * alt;
+  const larg = () => (L - esq) / pts.length;
+
+  function desenharTudo() {
+    const w = larg(), gap = Math.max(2, Math.min(12, w * 0.32));
+    let d = '';
+    pts.forEach((p, i) => {
+      const cx = esq + i * w + w / 2, y = yDe(p.v), m = marcas[i];
+      m.barra.setAttribute('x', cx - (w - gap) / 2); m.barra.setAttribute('width', w - gap);
+      m.barra.setAttribute('y', Math.min(y, yDe(escala.lo))); m.barra.setAttribute('height', Math.abs(yDe(escala.lo) - y));
+      m.ponto.setAttribute('cx', cx); m.ponto.setAttribute('cy', y);
+      d += (i ? 'L' : 'M') + cx + ' ' + y;
+      m.topo = forma === 'linha' ? y - 6 : y;
+      m.valor.setAttribute('x', cx); m.valor.setAttribute('y', m.topo - 5);
+      m.palavra.setAttribute('x', cx); m.palavra.setAttribute('y', m.topo - 17);
+      m.rot.setAttribute('x', cx);
+      m.alvo.setAttribute('x', esq + i * w); m.alvo.setAttribute('width', w);
+      m.cx = cx;
+    });
+    caminho.setAttribute('d', d);
+    const ym = yDe(escala.media);
+    media.setAttribute('y1', ym); media.setAttribute('y2', ym);
+    grade.querySelectorAll('[data-v]').forEach((n) => {
+      const y = yDe(Number(n.dataset.v));
+      if (n.tagName === 'line') { n.setAttribute('y1', y); n.setAttribute('y2', y); } else n.setAttribute('y', y + 3);
+    });
+  }
+
+  function limparEscolha() {
+    escolhida = null; svg.classList.remove('com-escolha');
+    marcas.forEach((m) => m.dado.forEach((n) => n.classList.remove('escolhida')));
+    gsap.to(bolha, { autoAlpha: 0, duration: 0.1 });
+  }
+  function escolher(i, fixa) {
+    if (fixa && escolhida === i) { limparEscolha(); return; }
+    escolhida = i; svg.classList.add('com-escolha');
+    marcas.forEach((m, j) => m.dado.forEach((n) => n.classList.toggle('escolhida', j === i)));
+    const m = marcas[i], it = pts[i];
+    bolhaTexto.textContent = it.rot + ': ' + opcoes.longo(it.alvoV);
+    const w = bolhaTexto.textContent.length * 6.8 + 16;
+    const cx = Math.min(L - w / 2 - 1, Math.max(w / 2 + 1, m.cx));
+    const y = Math.max(0, m.topo - 30);
+    bolhaFundo.setAttribute('x', cx - w / 2); bolhaFundo.setAttribute('y', y); bolhaFundo.setAttribute('width', w);
+    bolhaTexto.setAttribute('x', cx); bolhaTexto.setAttribute('y', y + 15);
+    gsap.fromTo(bolha, { autoAlpha: 0, y: T(4) }, { autoAlpha: 1, y: 0, duration: 0.15 });
+  }
+
+  function montarMarcas(n) {
+    gBarras.replaceChildren(); gRotulos.replaceChildren(); gAlvos.replaceChildren();
+    gLinha.querySelectorAll('circle').forEach((c) => c.remove());
+    marcas = Array.from({ length: n }, (_, i) => {
+      const barra = no('rect', { rx: 4, class: 'barra marca-dado' });
+      const ponto = no('circle', { r: 4.5, class: 'ponto marca-dado' });
+      const valor = no('text', { 'text-anchor': 'middle', class: 'valor', opacity: 0 });
+      const palavra = no('text', { 'text-anchor': 'middle', class: 'palavra', opacity: 0 });
+      const rot = no('text', { y: A - 6, 'text-anchor': 'middle' });
+      const alvoToque = no('rect', { y: topo - 20, height: alt + 20 + base, class: 'alvo', tabindex: 0 });
+      alvoToque.addEventListener('click', () => escolher(i, true));
+      alvoToque.addEventListener('focus', () => escolher(i, false));
+      if (hover) { alvoToque.addEventListener('pointerenter', () => escolher(i, false)); }
+      gBarras.append(barra); gLinha.append(ponto); gRotulos.append(valor, palavra, rot); gAlvos.append(alvoToque);
+      return { barra, ponto, valor, palavra, rot, alvo: alvoToque, dado: [barra, ponto] };
+    });
+    if (hover) svg.addEventListener('pointerleave', limparEscolha);
+  }
+
+  function arredondar(lo, hi, zero) {
+    if (zero) lo = 0;
+    else { const folga = (hi - lo) * 0.25 || hi * 0.05; lo -= folga; hi += folga; }
+    const passo = Math.pow(10, Math.floor(Math.log10((hi - lo) / 2)));
+    return { lo: zero ? 0 : Math.floor(lo / passo) * passo, hi: Math.ceil(hi / passo) * passo };
+  }
+
+  return {
+    desenhar(itens, op) {
+      opcoes = op;
+      const primeira = pts.length !== itens.length;
+      if (primeira) { montarMarcas(itens.length); pts = itens.map(() => ({ v: 0 })); }
+      limparEscolha();
+      svg.setAttribute('aria-label', op.titulo);
+      const vals = itens.map((i) => i.v);
+      const nova = arredondar(Math.min(...vals), Math.max(...vals), op.forma === 'barras');
+      const mediaV = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const novaForma = op.forma;
+
+      // Grade: 3 linhas finas com o valor à esquerda.
+      grade.replaceChildren();
+      [nova.lo, (nova.lo + nova.hi) / 2, nova.hi].forEach((v) => {
+        grade.append(no('line', { x1: esq, x2: L, 'data-v': v }), no('text', { x: esq - 4, 'text-anchor': 'end', 'data-v': v }, op.eixo(v)));
+      });
+
+      itens.forEach((it, i) => {
+        const m = marcas[i];
+        pts[i].rot = it.rot; pts[i].alvoV = it.v;
+        m.rot.textContent = it.rot;
+        m.dado.forEach((n) => n.setAttribute('class', n.getAttribute('class').replace(/ (melhor|pior|andamento)/g, '') + (it.cls ? ' ' + it.cls : '')));
+        m.valor.textContent = it.palavra ? op.curto(it.v) : '';
+        m.palavra.textContent = it.palavra || '';
+        m.alvo.setAttribute('aria-label', it.rot + ': ' + op.longo(it.v) + (it.palavra ? ', ' + it.palavra : ''));
+      });
+
+      if (primeira) {
+        Object.assign(escala, nova, { media: mediaV });
+        if (forma === null) { forma = novaForma; gsap.set(gLinha, { opacity: forma === 'linha' ? 1 : 0 }); gsap.set(gBarras, { opacity: forma === 'barras' ? 1 : 0 }); }
+        // Abertura: as barras sobem uma depois da outra; números e média aparecem no fim. Total < 0,5 s.
+        const tl = gsap.timeline({ onUpdate: desenharTudo });
+        if (reduz) {
+          pts.forEach((p, i) => { p.v = itens[i].v; });
+          desenharTudo();
+          tl.from(svg, { opacity: 0, duration: 0.2 });
+        } else {
+          pts.forEach((p) => { p.v = escala.lo; });
+          tl.to(pts, { v: (i) => itens[i].v, duration: 0.3, stagger: { amount: 0.15 } });
+        }
+        tl.to(marcas.flatMap((m) => [m.valor, m.palavra]), { opacity: 1, duration: 0.15 }, reduz ? 0 : 0.3);
+        if (op.media !== false) tl.to(media, { opacity: 1, duration: 0.15 }, '<');
+        return;
+      }
+      // Troca de medida ou filtro: tudo muda junto em 0,3 s, seguindo de onde estava (pode tocar rápido).
+      gsap.to(pts, { v: (i) => itens[i].v, duration: T(0.3), overwrite: true, onUpdate: desenharTudo });
+      gsap.to(escala, { lo: nova.lo, hi: nova.hi, media: mediaV, duration: T(0.3), overwrite: true, onUpdate: desenharTudo });
+      if (novaForma !== forma) {
+        forma = novaForma;
+        gsap.to(gLinha, { opacity: forma === 'linha' ? 1 : 0, duration: 0.2, overwrite: true });
+        gsap.to(gBarras, { opacity: forma === 'barras' ? 1 : 0, duration: 0.2, overwrite: true });
+      }
+      gsap.fromTo(marcas.flatMap((m) => [m.valor, m.palavra]), { opacity: 0 }, { opacity: 1, duration: 0.15, delay: T(0.2), overwrite: true });
+    },
+  };
+}
+
+// ---------- Lote a lote ----------
+const grafLotes = criarGrafico(document.getElementById('graficoLotes'));
+function desenharLotes(m) {
+  const d = MEDIDAS[m];
+  const vals = lotes.map((l) => l[m]);
+  const melhor = d.menor ? Math.min(...vals) : Math.max(...vals), pior = d.menor ? Math.max(...vals) : Math.min(...vals);
+  const media = vals.reduce((a, b) => a + b, 0) / vals.length;
+  // Número escrito só no melhor, no pior e no último lote; o resto aparece ao tocar.
+  grafLotes.desenhar(lotes.map((l, i) => {
+    const cls = l[m] === melhor ? 'melhor' : l[m] === pior ? 'pior' : '';
+    return { v: l[m], rot: 'L' + l.n, cls, palavra: cls || (i === lotes.length - 1 ? 'último' : '') };
+  }), { ...d, titulo: d.nome + ' de cada lote. Melhor: ' + d.longo(melhor) + '. Pior: ' + d.longo(pior) + '.' });
+  const ml = lotes.find((l) => l[m] === melhor), pl = lotes.find((l) => l[m] === pior);
+  document.getElementById('tocado').textContent = `Melhor: lote ${ml.n} (${d.longo(melhor)}). Pior: lote ${pl.n} (${d.longo(pior)}). Média: ${d.longo(Math.round(media * 1000) / 1000)}.${d.menor ? ' Aqui, menor é melhor.' : ''}`;
+}
+document.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-m]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  desenharLotes(b.dataset.m);
+}));
+desenharLotes('valor');
+
+// ---------- Ano contra ano ----------
+criarGrafico(document.getElementById('graficoAnos'), { A: 180 }).desenhar([
+  { v: 53870, rot: '2024' }, { v: 67433, rot: '2025', cls: 'melhor', palavra: 'melhor' }, { v: 64150, rot: '2026', cls: 'andamento', palavra: 'em andamento' },
+], { forma: 'barras', curto: (v) => br(v / 1000) + ' mil', eixo: (v) => br(v / 1000) + ' mil', longo: (v) => 'R$ ' + br(v) + ' por lote', media: false, titulo: 'Média recebida por lote em cada ano' });
+
+// ---------- Números do resumo: contam até o valor ao abrir a aba (0,5 s) ----------
+const FORMATOS = { rs: (v) => 'R$ ' + br(Math.round(v)), int: (v) => br(Math.round(v)), d3: (v) => br(v, 3), pct: (v) => br(v, 2) + ' %' };
+document.querySelectorAll('[data-conta]').forEach((n) => {
+  const alvo = Number(n.dataset.conta), fmt = FORMATOS[n.dataset.fmt], o = { v: reduz ? alvo : 0 };
+  n.textContent = fmt(o.v);
+  if (!reduz) gsap.to(o, { v: alvo, duration: 0.5, ease: 'power2.out', onUpdate: () => { n.textContent = fmt(o.v); } });
+});
+
+// ---------- Ranking: os lotes deslizam para a nova posição ----------
+const listaRank = document.getElementById('ranking');
+function desenharRanking(m) {
+  const d = MEDIDAS[m];
+  const ordem = [...lotes].sort((a, b) => b[m] - a[m]);
+  const max = ordem[0][m];
+  const antes = new Map([...listaRank.children].map((li) => [li.dataset.n, li.getBoundingClientRect().top]));
+  ordem.forEach((l, i) => {
+    let li = listaRank.querySelector(`[data-n="${l.n}"]`);
+    if (!li) { li = document.createElement('li'); li.dataset.n = l.n; li.innerHTML = '<i class="fundo"></i><span></span><b></b>'; }
+    const pos = i === 0 ? 'melhor' : i === ordem.length - 1 ? 'pior' : '';
+    li.className = pos;
+    li.querySelector('span').textContent = `Lote ${l.n} · ${l.ano}`;
+    if (pos) { const em = document.createElement('em'); em.textContent = pos; li.querySelector('span').append(em); }
+    li.querySelector('b').textContent = d.longo(l[m]);
+    listaRank.append(li);
+    gsap.to(li.querySelector('.fundo'), { scaleX: l[m] / max, duration: T(0.3), overwrite: true });
+  });
+  if (reduz) return;
+  [...listaRank.children].forEach((li) => {
+    const antigo = antes.get(li.dataset.n);
+    if (antigo == null) return;
+    const dy = antigo - li.getBoundingClientRect().top;
+    if (dy) gsap.fromTo(li, { y: dy }, { y: 0, duration: 0.3, overwrite: true });
+  });
+}
+document.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-r]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  desenharRanking(b.dataset.r);
+}));
+desenharRanking('valor');
+
+// ---------- Comparar 2 lotes ----------
+const selA = document.getElementById('cmpA'), selB = document.getElementById('cmpB'), caixa = document.getElementById('cmp');
+lotes.forEach((l) => { selA.add(new Option('Lote ' + l.n, l.n)); selB.add(new Option('Lote ' + l.n, l.n)); });
+selA.value = 17; selB.value = 18;
+caixa.className = 'duelo';
+function comparar() {
+  const a = lotes.find((l) => l.n == selA.value), b = lotes.find((l) => l.n == selB.value);
+  ['valor', 'iep', 'ca', 'mort', 'peso', 'idade'].forEach((m, i) => {
+    const d = MEDIDAS[m];
+    let item = caixa.children[i];
+    if (!item) {
+      item = document.createElement('div');
+      item.className = 'item';
+      item.innerHTML = `<span>${d.nome}</span><div class="linha a"><span></span><div class="trilho"><i></i></div><b></b></div><div class="linha b"><span></span><div class="trilho"><i></i></div><b></b></div>`;
+      caixa.append(item);
+    }
+    const maior = Math.max(a[m], b[m]) * 1.05;
+    const efeito = a[m] === b[m] ? '' : (b[m] > a[m]) !== d.menor ? 'melhorou' : 'piorou';
+    const [la, lb] = item.querySelectorAll('.linha');
+    lb.className = 'linha b ' + efeito;
+    la.querySelector('span').textContent = 'Lote ' + a.n;
+    lb.querySelector('span').textContent = 'Lote ' + b.n;
+    la.querySelector('b').textContent = d.longo(a[m]);
+    const vb = lb.querySelector('b');
+    vb.textContent = (b[m] > a[m] ? '▲ ' : b[m] < a[m] ? '▼ ' : '') + d.longo(b[m]);
+    if (efeito) { const s = document.createElement('small'); s.textContent = efeito; vb.append(s); }
+    gsap.to(la.querySelector('i'), { scaleX: a[m] / maior, duration: T(0.3), overwrite: true });
+    gsap.to(lb.querySelector('i'), { scaleX: b[m] / maior, duration: T(0.3), overwrite: true });
+  });
+}
+selA.addEventListener('change', comparar); selB.addEventListener('change', comparar);
+comparar();
+
+// ---------- Aba Lotes: o lote recém-salvo pisca de leve; aviso some suavemente ----------
+const recem = document.querySelector('.lotes .lote');
+gsap.fromTo(recem, { backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--g-barra') }, { backgroundColor: getComputedStyle(recem).backgroundColor, duration: 0.8, ease: 'power1.out', delay: 0.2, clearProps: 'backgroundColor' });
+document.getElementById('naoExiste').addEventListener('click', () => {
+  const card = document.querySelector('.faltando');
+  gsap.timeline({ onComplete: () => { card.hidden = true; } })
+    .to(card, { autoAlpha: 0, duration: 0.15 })
+    .to(card, { height: 0, paddingTop: 0, paddingBottom: 0, marginBottom: 0, borderWidth: 0, duration: T(0.25) });
+});
+
+// ---------- "Mais detalhes" abre deslizando ----------
+document.querySelectorAll('details.mais').forEach((det) => {
+  const miolo = det.querySelector('.miolo');
+  det.querySelector('summary').addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!det.open) {
+      det.open = true;
+      gsap.fromTo(miolo, { height: 0, autoAlpha: 0 }, { height: 'auto', autoAlpha: 1, duration: T(0.25) || 0.15, clearProps: 'height' });
+    } else {
+      gsap.to(miolo, { height: 0, autoAlpha: 0, duration: T(0.2) || 0.1, onComplete: () => { det.open = false; gsap.set(miolo, { clearProps: 'all' }); } });
+    }
+  });
+});
+</script>
+</body>
+</html>
