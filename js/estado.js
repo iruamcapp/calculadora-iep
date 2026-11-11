@@ -101,11 +101,15 @@ export function migrarV1(v1) {
 }
 
 export function carregar(storage) {
+  let bruto = null;
   try {
-    const dados = JSON.parse(storage.getItem(CHAVE));
+    bruto = storage.getItem(CHAVE);
+    const dados = JSON.parse(bruto);
     if (ehEstadoValido(dados)) return dados;
     if (ehEstadoV1Valido(dados)) return migrarV1(dados);
   } catch { /* armazenamento bloqueado ou corrompido */ }
+  // Havia algo guardado que não dá para ler: guarda uma cópia antes de recomeçar, para não perder de vez.
+  if (bruto) { try { storage.setItem(`${CHAVE}-recuperar`, bruto); } catch { /* sem espaço */ } }
   return estadoInicial();
 }
 

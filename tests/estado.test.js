@@ -166,3 +166,13 @@ test('nenhuma função altera o estado recebido', () => {
     migrarV1(congelar(estadoV1Exemplo()));
   });
 });
+
+test('dados guardados que não dá para ler ficam copiados antes de recomeçar', () => {
+  const s = storageFalso({ 'iep-app-v1': '{"versao":1,"estranho":true}' });
+  const e = carregar(s);
+  assert.equal(e.lotes.length, 0);
+  assert.equal(s.dados['iep-app-v1-recuperar'], '{"versao":1,"estranho":true}');
+  const vazio = storageFalso();
+  carregar(vazio);
+  assert.ok(!('iep-app-v1-recuperar' in vazio.dados));
+});

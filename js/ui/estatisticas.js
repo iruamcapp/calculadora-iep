@@ -21,8 +21,9 @@ const NOMES_CURTOS = { valor: 'Valor recebido', iep: 'IEP', ca: 'Conversão', mo
 const traco = (v, f) => (v == null ? '—' : f(v));
 
 export async function desenhar(container, app) {
+  const vez = container.dataset.vez;
   const gsap = await carregarGsap();
-  if (!container.isConnected) return; // trocou de aba enquanto carregava
+  if (container.dataset.vez !== vez) return; // trocou de aba enquanto a GSAP carregava
   const reduz = reduzMovimento();
   let medida = 'valor', ordem = 'valor', escolhaA = null, escolhaB = null, ultimoResumo = null;
 

@@ -44,7 +44,9 @@ const app = {
   },
 };
 
+let vez = 0;
 function desenhar(opcoes) {
+  conteudo.dataset.vez = String(++vez); // a aba Estatísticas confere isto depois de esperar a GSAP
   conteudo.replaceChildren();
   ABAS[abaAtual].desenhar(conteudo, app, opcoes);
 }
