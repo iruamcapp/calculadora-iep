@@ -61,3 +61,22 @@ export function estadoV1Exemplo() {
     prefs: { aviarioLote: 'a1', aviarioHistorico: 'a2' },
   };
 }
+
+// 5 lotes inventados em 2 anos: o 3 foi alojado em 2025 e carregado em 2026; o 3 não tem IEP da Aurora;
+// o 4 não tem valor recebido (veio da calculadora antiga).
+import { rascunhoParaLote } from '../js/lancamento.js';
+
+export function loteExemplo(numero, { aviarioId = 'a1', alojamento = '2025-01-01', carregamento, valor = '50.000', iep = '480', racao = '174.600', entregues = '38.800' } = {}) {
+  return rascunhoParaLote(
+    { ...rascunhoExemplo, aviarioId, numero: String(numero), dataAlojamento: alojamento, dataCarregamento: carregamento, valorRecebido: valor, iepAurora: iep, racaoKg: racao, entregues },
+    { id: `${aviarioId}-${numero}`, origem: 'manual', lancadoEm: `${carregamento}T12:00:00.000Z` },
+  );
+}
+
+export const lotesExemplo = [
+  loteExemplo(1, { carregamento: '2025-02-10', valor: '50.000', iep: '480' }),
+  loteExemplo(2, { carregamento: '2025-06-10', valor: '70.000', iep: '540', racao: '168.780' }),
+  loteExemplo(3, { alojamento: '2025-12-03', carregamento: '2026-01-15', valor: '60.000', iep: '' }),
+  { ...loteExemplo(4, { carregamento: '2026-03-01', iep: '500' }), valorRecebido: null },
+  loteExemplo(5, { carregamento: '2026-05-01', valor: '40.000', iep: '450', racao: '180.000' }),
+];
