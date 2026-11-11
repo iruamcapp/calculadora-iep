@@ -75,8 +75,10 @@ export function lerAcerto(texto) {
 
   campos.dataAlojamento = data('data alojamento');
   campos.dataCarregamento = data('data inicio carregamento');
-  campos.pintos = inteiro(numeros('pintos fo')[0]);
-  campos.entregues = inteiro(numeros('frangos entregues')[0]);
+  // Pintos e entregues: o primeiro número possível (o pontilhado às vezes vira "111010008" antes do número certo).
+  const aves = (rotulo) => numeros(rotulo).find((t) => { const n = lerNumero(t); return n >= 100 && n <= 200000; });
+  campos.pintos = inteiro(aves('pintos fo'));
+  campos.entregues = inteiro(aves('frangos entregues'));
   const peso = lerNumero(numeros('peso medio vivo')[0]);
   campos.pesoDigitos = peso >= 0.5 && peso <= 6 ? String(Math.round(peso * 1000)) : '';
   campos.racaoKg = decimal(numeros('consumo total racao')[0]);

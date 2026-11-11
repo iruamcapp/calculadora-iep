@@ -18,10 +18,12 @@ const EXTRAS = [
 ];
 
 /**
- * @param {{ rascunho: object, loteId?: string, aoMudar: (r: object) => void, aoTerminar: (salvoId?: string) => void }} opcoes
+ * @param {{ rascunho: object, loteId?: string, aoMudar: (r: object) => void, aoTerminar: (salvoId?: string) => void,
+ *   importacao?: { titulo: string, nomeArquivo: string, imagemURL?: string, naoLidos: string[], suspeitos: string[], aoPular: () => void, aoParar: () => void } }} opcoes
  * O rascunho é alterado no lugar (é do dono da tela), e aoMudar avisa a cada tecla.
+ * Com , é a conferência de um acerto lido: mostra o acerto, marca os campos e troca os botões.
  */
-export function desenharFormulario(container, app, { rascunho: r, loteId, aoMudar, aoTerminar }) {
+export function desenharFormulario(container, app, { rascunho: r, loteId, aoMudar, aoTerminar, importacao }) {
   const { estado } = app;
   let mostrarVazios = false;
 
@@ -73,10 +75,19 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
   revelar(mais);
 
   const editando = Boolean(loteId);
-  container.replaceChildren(
-    el('div', { class: 'topo' },
+  const topo = importacao
+    ? [el('div', { class: 'cabeca-conf' }, el('h1', {}, importacao.titulo), el('small', {}, importacao.nomeArquivo)),
+      el('p', { class: 'legenda-conf' }, 'Confira os números e salve. Os marcados precisam de atenção.')]
+    : [el('div', { class: 'topo' },
       el('h1', {}, editando ? 'Editar lote' : 'Lançar lote'),
-      el('button', { type: 'button', class: 'pequeno', onclick: cancelar }, 'Cancelar')),
+      el('button', { type: 'button', class: 'pequeno', onclick: cancelar }, 'Cancelar'))];
+  // Na conferência, a imagem do acerto fica em cima (celular) ou ao lado (tela deitada larga).
+  const verAcerto = importacao?.imagemURL
+    ? el('section', { class: 'card ver-acerto' }, el('details', { open: true }, el('summary', {}, 'Ver o acerto'),
+      el('a', { href: importacao.imagemURL, target: '_blank', rel: 'noopener', title: 'Abrir o acerto em tamanho grande' },
+        el('img', { src: importacao.imagemURL, alt: `Acerto ${importacao.nomeArquivo}` }))))
+    : null;
+  const formulario = (
     // Na tela deitada: campos à esquerda; prévia, mais detalhes e Salvar à direita.
     el('div', { class: 'colunas' }, el('div', { class: 'col-principal' },
     el('section', { class: 'card' },
@@ -103,9 +114,32 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     el('div', { class: 'acoes-form' },
       el('button', { type: 'button', class: 'primario largo', onclick: () => salvar(false) }, editando ? 'Salvar alterações' : 'Salvar lote'),
       // Para quem vai lançar vários lotes antigos de uma vez: salva e já abre o próximo número.
-      editando ? null : el('button', { type: 'button', class: 'largo', onclick: () => salvar(true) }, 'Salvar e lançar o próximo')))),
-  );
+      ...(importacao ? [
+        el('button', { type: 'button', class: 'largo', onclick: importacao.aoPular }, 'Pular este acerto'),
+        el('button', { type: 'button', class: 'largo perigo', onclick: () => { if (confirmar('Parar a importação? Os acertos que faltam conferir não serão salvos.')) importacao.aoParar(); } }, 'Parar a importação'),
+      ] : [editando ? null : el('button', { type: 'button', class: 'largo', onclick: () => salvar(true) }, 'Salvar e lançar o próximo')])))));
+  container.replaceChildren(...[...topo, verAcerto ? el('div', { class: 'com-acerto' }, verAcerto, formulario) : formulario].filter(Boolean));
+  if (importacao) {
+    container.querySelector('.acoes-form .primario').textContent = 'Salvar e ir para o próximo';
+    marcarCampos(importacao.naoLidos, 'naolido', 'Não consegui ler, confira no acerto');
+    marcarCampos(importacao.suspeitos, 'suspeito', 'Confira este número');
+  }
   atualizar();
+
+  /** Marca os campos (borda e aviso). A marca some quando o produtor mexe no campo. */
+  function marcarCampos(nomes, classe, texto) {
+    const ids = { pesoDigitos: 'f-peso', aviarioId: 'f-aviario' };
+    for (const nome of nomes) {
+      const entradaCampo = container.querySelector(`#${ids[nome] ?? `f-${nome}`}`);
+      const bloco = entradaCampo?.closest('.campo');
+      if (!bloco || bloco.classList.contains(classe)) continue;
+      if (bloco.closest('details.mais')) mais.open = true;
+      const nota = el('p', { class: 'nota-campo' }, texto);
+      bloco.classList.add(classe);
+      entradaCampo.after(nota);
+      entradaCampo.addEventListener('input', () => { bloco.classList.remove(classe); nota.remove(); }, { once: true });
+    }
+  }
 
   function atualizar() {
     const erros = validarRascunho(r);
@@ -146,7 +180,7 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     const repetido = acharDuplicado(estado, r.aviarioId, numero, loteId);
     if (repetido && !confirmar(`Já existe o lote ${numero} no ${aviario.nome}. Substituir pelo que você digitou?`)) return;
     const id = repetido?.id ?? loteId ?? novoId();
-    const lote = rascunhoParaLote(r, { id, origem: 'manual', lancadoEm: new Date().toISOString() });
+    const lote = rascunhoParaLote(r, { id, origem: importacao ? 'acerto' : 'manual', lancadoEm: new Date().toISOString() });
     app.alterar((e) => salvarLote(repetido && loteId ? excluirLote(e, loteId) : e, lote), false);
     app.avisar(`Lote ${numero} salvo.`);
     aoTerminar(id, proximo);

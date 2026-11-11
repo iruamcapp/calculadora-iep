@@ -74,7 +74,8 @@ async function desenharPagina(pagina, escala) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(vista.width);
   canvas.height = Math.ceil(vista.height);
-  await pagina.render({ canvasContext: canvas.getContext('2d'), viewport: vista }).promise;
+  // intent 'print': desenha de uma vez, sem esperar a tela estar visível (a leitura continua com a tela bloqueada).
+  await pagina.render({ canvasContext: canvas.getContext('2d'), viewport: vista, intent: 'print' }).promise;
   return canvas;
 }
 

@@ -24,6 +24,7 @@ const ARQUIVOS = [
   './js/ui/comum.js',
   './js/ui/lotes.js',
   './js/ui/formulario-lote.js',
+  './js/ui/importacao.js',
   './js/ui/estatisticas.js',
   './js/ui/grafico.js',
   './js/ui/calculadora.js',

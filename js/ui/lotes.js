@@ -1,6 +1,7 @@
 // Aba Lotes: lista dos lotes lançados, aviso de lote faltando e lançamento/edição.
 import { el, campo, confirmar, dataBR, diaLocal, piscar, recolher } from './comum.js';
 import { desenharFormulario } from './formulario-lote.js';
+import { importacaoEmAndamento, iniciarImportacao, desenharImportacao } from './importacao.js';
 import { rascunhoVazio, loteParaRascunho, indicadores } from '../lancamento.js';
 import { listarLotes, excluirLote, marcarNaoExiste, proximoNumero } from '../estado.js';
 import { lotesFaltando } from '../estatisticas.js';
@@ -20,6 +21,7 @@ export function desenhar(container, app, opcoes = {}) {
   const filtro = estado.aviarios.some((a) => a.id === estado.prefs.aviarioLotes) ? estado.prefs.aviarioLotes : 'todos';
   const nomeAviario = (id) => estado.aviarios.find((a) => a.id === id)?.nome ?? '—';
 
+  if (importacaoEmAndamento()) { desenharImportacao(container, app); return; }
   if (opcoes.lancar) {
     const aviarioId = opcoes.aviarioId ?? (filtro !== 'todos' ? filtro : estado.aviarios[0].id);
     formulario = { rascunho: rascunhoVazio(aviarioId, opcoes.numero ?? proximoNumero(estado, aviarioId)), loteId: null };
@@ -42,6 +44,10 @@ export function desenhar(container, app, opcoes = {}) {
     return;
   }
 
+  const seletor = el('input', {
+    type: 'file', accept: '.pdf,application/pdf,image/*', multiple: true, hidden: true, 'aria-label': 'Escolher acertos',
+    onchange: (e) => { if (e.target.files.length) iniciarImportacao(e.target.files, app); },
+  });
   const abrirFormulario = (rascunho, loteId = null) => { formulario = { rascunho, loteId }; app.irPara('lotes'); };
   const lotes = listarLotes(estado, filtro);
   const avisos = estado.aviarios
@@ -51,9 +57,12 @@ export function desenhar(container, app, opcoes = {}) {
 
   // replaceChildren não aceita listas nem null: achata e tira os vazios.
   container.replaceChildren(...[
-    el('div', { class: 'topo' },
-      el('h1', {}, 'Lotes'),
+    el('h1', {}, 'Lotes'),
+    // Importar: o seletor de arquivos do celular (PDF ou imagem, vários de uma vez; o Google Drive aparece ali).
+    el('div', { class: 'botoes botoes-lotes' },
+      el('button', { type: 'button', onclick: () => seletor.click() }, 'Importar acertos'),
       el('button', { type: 'button', class: 'primario', onclick: () => app.irPara('lotes', { lancar: true }) }, '+ Lançar lote')),
+    seletor,
     avisos.map(avisoFaltando),
     umAviario ? null : el('section', { class: 'card filtro' },
       campo('Aviário', el('select', {

@@ -162,3 +162,10 @@ test('conferência: peso que não bate com peso bruto e crescimento diário é m
   assert.ok(marcados.includes('pesoDigitos'), marcados.join());
   assert.ok(marcados.includes('pesoBrutoKg'), marcados.join());
 });
+
+test('pontilhado lido como número enorme é ignorado e pega o número certo', () => {
+  const r = lerAcerto(trocar('Frangos entregues.........: 38.000', 'Frangos entregues.. 111010008 38.000'));
+  assert.equal(r.campos.entregues, '38.000');
+  const s = lerAcerto(trocar('Pintos fornecidos.........: 40.000', 'Pintos formecidos 1111008 40.000'));
+  assert.equal(s.campos.pintos, '40.000');
+});

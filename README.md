@@ -25,6 +25,7 @@ npm test
 
 - `js/numeros.js`, `js/calculo.js`, `js/classificacao.js`, `js/lancamento.js`, `js/estatisticas.js`, `js/estado.js`, `js/backup.js`: regras do app, sem tela, testadas em `tests/`
 - `js/ui/`: as quatro abas (Lotes, Estatísticas, Calculadora, Configurações)
+- Importar acertos da Aurora (PDF ou imagem), lidos no próprio aparelho: `js/leitor.js` (PDF.js e Tesseract em `js/vendor/pdfjs` e `js/vendor/tesseract`, guardados na primeira importação), `js/acerto.js` (interpreta o texto e confere as contas), `js/ui/importacao.js` (telas). Depois de `npm install`, `node tools/copiar-leitores.js` copia as ferramentas; `node tools/conferir-acertos.js` confere a leitura com acertos reais (que ficam fora do git)
 - `js/vendor/gsap.min.js`: GSAP 3.13.0 (animações dos gráficos), guardada no app e carregada só na aba Estatísticas
 - `tools/conferir-lotes.js`: confere as contas das estatísticas com uma planilha de lotes reais (que fica fora do git)
 - Dados: versão 2 no aparelho; dados da versão 1 (calculadora antiga) são migrados sozinhos ao abrir
