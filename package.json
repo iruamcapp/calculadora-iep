@@ -8,6 +8,7 @@
   },
   "devDependencies": {
     "@tesseract.js-data/por": "^1.0.0",
+    "jimp": "^1.6.0",
     "pdfjs-dist": "^4.10.38",
     "tesseract.js": "^5.1.1"
   }

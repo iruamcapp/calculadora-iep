@@ -22,12 +22,15 @@ function numerosDepois(linha, inicio) {
     .replace(/(\d), (\d{2})\b/g, '$1,$2') // "91.856, 62" → "91.856,62"
     .split(/\s+/)
     .filter((t) => t && !t.includes('..') && !/^[.:;]/.test(t))
-    .map((t) => t.replace(/^[^\p{L}\d]+|[^\d%]+$/gu, '')) // tira "—", "(", ":", ")" das pontas
-    .filter((t) => /^(\d|[Oo][\dOolI|])[\dOolI|.,]*%?$/.test(t) && /\d/.test(t))
+    .map((t) => t.replace(/%.*$/, '').replace(/^[^\p{L}\d]+|[^\d]+$/gu, '')) // tira "—", "(", ":", ")" e o que vem depois do %
+    .filter((t) => /^(\d|[Oo][\dOolI|])[\dOolI|.,]*$/.test(t) && /\d/.test(t))
     .map((t) => corrigirDigitos(t));
 }
 
 const RE_DATA = /(\d{2})\/(\d{2})\/(\d{4})/;
+
+/** Rótulos da coluna da direita do acerto: onde termina a coluna da esquerda numa linha. */
+const DIREITA = /idade do|dade do|bonificacao idade|tipo ave|sexo|troca c|peso medio|crescimento|conversao al|efici\w*ncia|indice|seguro|valor retencao|bonificacao apanhe|outros desc|total pagar|valor por ave|preco por kg/;
 
 /**
  * Acha a linha e a posição logo depois do rótulo (texto ou expressão sobre o texto normalizado).
@@ -47,10 +50,9 @@ function acharRotulo(linhas, rotulo, exceto) {
 }
 
 /** Percentual: "1,3154" com 4 casas é "1,315%" com o "%" lido como "4". */
-const percentual = (t) => (t ? t.replace('%', '').replace(/^(\d+,\d{3})4$/, '$1') : t);
+/** Percentual: sempre 3 casas no acerto; o que vier a mais é o "%" lido como número ("1,3154" → "1,315"). */
+const percentual = (t) => (t ? t.replace('%', '').replace(/^(\d+,\d{3})\d+$/, '$1') : t);
 
-/** Só aceita o número se estiver numa faixa possível; senão, em branco. */
-const naFaixa = (t, min, max) => { const n = lerNumero(t); return t && n >= min && n <= max ? t : ''; };
 
 export function lerAcerto(texto) {
   const linhas = String(texto ?? '').split(/\r?\n/);
@@ -58,11 +60,28 @@ export function lerAcerto(texto) {
   const impressos = { conversao: null, mortalidadePct: null, mortes: null, valorNota: null, valorPorAveNota: null, gmd: null, aviario: null };
   let rotulosAchados = 0;
 
-  const numeros = (rotulo, exceto) => {
+  // O acerto tem duas colunas por linha (ex.: "Mortalidade ... 2000 5,000%   Troca cama ... 3").
+  // Número da coluna da esquerda: procurado só antes do rótulo da direita.
+  // Número da coluna da direita: o último da linha, achada pelo próprio rótulo ou pelo rótulo da esquerda da mesma linha.
+  const esquerda = (rotulo, exceto) => {
     const a = acharRotulo(linhas, rotulo, exceto);
     if (!a) return [];
     rotulosAchados++;
-    return numerosDepois(a.linha, a.fim);
+    const resto = normal(a.linha).slice(a.fim);
+    const corte = resto.search(DIREITA);
+    return numerosDepois(a.linha.slice(0, corte >= 0 ? a.fim + corte : a.linha.length), a.fim);
+  };
+  const direita = (proprio, daLinha, aceitar) => {
+    for (const par of [proprio, daLinha]) {
+      if (!par) continue;
+      const [rotulo, exceto] = par;
+      const a = acharRotulo(linhas, rotulo, exceto);
+      if (!a) continue;
+      rotulosAchados++;
+      const t = numerosDepois(a.linha, a.fim).filter(aceitar).at(-1);
+      if (t) return t;
+    }
+    return '';
   };
   const data = (rotulo) => {
     const a = acharRotulo(linhas, rotulo);
@@ -70,44 +89,56 @@ export function lerAcerto(texto) {
     if (a) rotulosAchados++;
     return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
   };
-  const inteiro = (t) => (t ? mascaraMilhar(t.split(',')[0], 0) : '');
+  // Inteiro: "38,000" (vírgula no lugar do ponto de milhar) também vale.
+  const inteiro = (t) => (t ? mascaraMilhar(/^\d{1,3},\d{3}$/.test(t) ? t.replace(',', '') : t.split(',')[0], 0) : '');
   const decimal = (t) => (t ? mascaraMilhar(t, 2) : '');
+  const entre = (min, max, exigirVirgula = false) => (t) => { const n = lerNumero(t); return (!exigirVirgula || t.includes(',')) && n >= min && n <= max; };
+  const centavos = (t) => /\d,\d{2}$/.test(t);
 
   campos.dataAlojamento = data('data alojamento');
   campos.dataCarregamento = data('data inicio carregamento');
   // Pintos e entregues: o primeiro número possível (o pontilhado às vezes vira "111010008" antes do número certo).
-  const aves = (rotulo) => numeros(rotulo).find((t) => { const n = lerNumero(t); return n >= 100 && n <= 200000; });
+  const aves = (rotulo) => esquerda(rotulo).map((t) => (/^\d{1,3},\d{3}$/.test(t) ? t.replace(',', '.') : t))
+    .find((t) => { const n = lerNumero(t); return n >= 100 && n <= 200000; });
   campos.pintos = inteiro(aves('pintos fo'));
   campos.entregues = inteiro(aves('frangos entregues'));
-  const peso = lerNumero(numeros('peso medio vivo')[0]);
-  campos.pesoDigitos = peso >= 0.5 && peso <= 6 ? String(Math.round(peso * 1000)) : '';
-  campos.racaoKg = decimal(numeros('consumo total racao')[0]);
-  campos.idade = naFaixa(numeros('dade do lote')[0], 20, 80); // "Tdade" acontece
-  campos.iepAurora = naFaixa(numeros(/efici\w*ncia/)[0], 100, 800);
+  campos.racaoKg = decimal(esquerda('consumo total racao').find(entre(1000, 2e6)));
+  // Peso bruto: o rótulo costuma sair embaralhado; a linha dele é a que tem o "Índice eficiência" à direita.
+  const ehPesoBruto = (t) => centavos(t) && lerNumero(t) >= 1000;
+  const linhaDoIndice = linhas.find((l) => /efici\w*ncia/.test(normal(l)));
+  const antesDoIndice = linhaDoIndice ? numerosDepois(linhaDoIndice.slice(0, normal(linhaDoIndice).search(/indice|efici/)), 0) : [];
+  campos.pesoBrutoKg = decimal(esquerda('peso bruto').find(ehPesoBruto) ?? antesDoIndice.find(ehPesoBruto));
 
-  const mort = numeros('mortalidade', 'ajust');
-  impressos.mortes = mort[0] ? lerNumero(mort[0]) : null;
-  impressos.mortalidadePct = mort[1] ? lerNumero(percentual(mort[1])) : null;
-  campos.mortalidadeAjustada = percentual(numeros('mortalidade ajustada')[0]) ?? '';
-  campos.condenacaoTotalPct = percentual(numeros('condenacao total')[1]) ?? '';
-  campos.condenacaoParcialPct = percentual(numeros('condenacao parcial')[1]) ?? '';
-  const ca = numeros('conversao alimentar')[0];
-  impressos.conversao = naFaixa(ca, 0.8, 3) ? lerNumero(ca) : null;
-  const gmd = naFaixa(numeros('crescimento diario')[0], 20, 150);
+  const mort = esquerda('mortalidade', 'ajust');
+  const mortes = mort.find((t) => !t.includes(','));
+  impressos.mortes = mortes ? lerNumero(mortes) : null;
+  const mortPct = mort.find((t) => t.includes(','));
+  impressos.mortalidadePct = mortPct ? lerNumero(percentual(mortPct)) : null;
+  campos.mortalidadeAjustada = percentual(esquerda('mortalidade ajustada').find((t) => t.includes(','))) ?? '';
+  campos.condenacaoTotalPct = percentual(esquerda('condenacao total').find((t) => t.includes(','))) ?? '';
+  campos.condenacaoParcialPct = percentual(esquerda('condenacao parcial').find((t) => t.includes(','))) ?? '';
+
+  campos.idade = direita(['dade do'], ['data alojamento'], entre(20, 80, true));
+  campos.trocaCama = direita([/troca\s*c\w*/], ['mortalidade', 'ajust'], (t) => /^\d{1,2}$/.test(t));
+  const peso = lerNumero(direita(['peso medio'], ['mortalidade ajustada'], entre(0.5, 6, true)));
+  campos.pesoDigitos = Number.isFinite(peso) ? String(Math.round(peso * 1000)) : '';
+  const gmd = direita(['crescimento'], ['condenacao total'], entre(20, 150, true));
   impressos.gmd = gmd ? lerNumero(gmd) : null;
-  campos.caAjustada = numeros('alim. ajustada')[0] ?? numeros('alim ajustada')[0] ?? '';
-  campos.pesoBrutoKg = decimal(numeros('peso bruto')[0]);
-  campos.valorPorAve = numeros('valor por ave entregue')[0] ?? '';
-  campos.precoKgBonif = numeros('kg c/ bonif')[0] ?? numeros('kg c/bonif')[0] ?? '';
-  campos.trocaCama = numeros('troca cama')[0] ?? '';
+  const ca = direita(['conversao alimentar'], ['condenacao parcial'], entre(0.8, 3, true));
+  impressos.conversao = ca ? lerNumero(ca) : null;
+  campos.caAjustada = direita([/alim\.? ajust/], ['contus'], entre(0.8, 3, true));
+  campos.iepAurora = direita([/efici\w*ncia/], ['peso bruto'], (t) => /^\d{3}$/.test(t) && entre(100, 800)(t));
+  campos.precoKgBonif = direita([/kg c\/ ?bonif/], null, entre(0.5, 20, true));
 
   // Linha da nota: "38.000 1,8453 70.123,45" (aves, valor por ave com 4 casas, valor total). Acha mesmo sem o cabeçalho.
   for (const linha of linhas) {
-    const m = linha.replace(/(\d), (\d{2})\b/g, '$1,$2').match(/^\s*\d{1,3}(?:\.\d{3})+\s+(\d+,\d{4})\s+(\d{1,3}(?:\.\d{3})*,\d{2})\D*$/);
+    const m = linha.replace(/(\d), (\d{2})\b/g, '$1,$2').match(/^\W*\d{1,3}(?:\.\d{3})+\s+(\d+,\d{4})\s+(\d{1,3}(?:\.\d{3})*,\d{2})\D*$/);
     if (m) { impressos.valorPorAveNota = lerNumero(m[1]); impressos.valorNota = lerNumero(m[2]); }
   }
-  const total = numeros('total pagar')[0];
-  campos.valorRecebido = decimal(total ?? (impressos.valorNota != null ? m2(impressos.valorNota) : ''));
+  const total = direita(['total pagar'], null, (t) => centavos(t) && lerNumero(t) >= 0);
+  campos.valorRecebido = decimal(total || (impressos.valorNota != null ? m2(impressos.valorNota) : ''));
+  campos.valorPorAve = direita(['valor por ave entregue'], null, (t) => /^\d+,\d{2}$/.test(t) && entre(0.05, 10)(t))
+    || (impressos.valorPorAveNota != null ? m2(impressos.valorPorAveNota) : '');
 
   // Cabeçalho: "Aviário.: 02 Lote.: 012" (a leitura pode trocar 0 por O).
   for (const linha of linhas) {
@@ -138,10 +169,18 @@ const m2 = (n) => n.toFixed(2).replace('.', ',');
 /** "COBE" → "COBB", "R0SS" → "ROSS": aceita até 1 letra diferente. */
 function linhagemParecida(t) {
   const s = t.toUpperCase().replace(/0/g, 'O');
-  for (const nome of ['COBB', 'ROSS', 'HUBBARD']) {
-    if (s.length === nome.length && [...s].filter((c, i) => c !== nome[i]).length <= 1) return nome;
+  return ['COBB', 'ROSS', 'HUBBARD'].find((nome) => distancia(s, nome) <= 1) ?? '';
+}
+
+/** Quantas letras precisam mudar (trocar, sobrar ou faltar) para um texto virar o outro. */
+function distancia(a, b) {
+  let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const atual = [i];
+    for (let j = 1; j <= b.length; j++) atual[j] = Math.min(ant[j] + 1, atual[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    ant = atual;
   }
-  return '';
+  return ant[b.length];
 }
 
 /** MACHO, FEMEA ou MISTO, aceitando a primeira letra perdida ("ISTO" → MISTO). */

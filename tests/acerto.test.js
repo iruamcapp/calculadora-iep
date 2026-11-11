@@ -38,7 +38,7 @@ test('lê o acerto limpo', () => {
 test('tolera erros típicos da leitura', () => {
   const r = lerAcerto(acertoComErros);
   assert.equal(r.ehAcerto, true);
-  const semPesoBruto = { ...esperado, pesoBrutoKg: '' }; // rótulo embaralhado: fica em branco
+  const semPesoBruto = { ...esperado }; // o peso bruto é achado pela linha do índice mesmo com o rótulo embaralhado
   delete semPesoBruto.valorPorAve; delete semPesoBruto.precoKgBonif; delete semPesoBruto.caAjustada; // não estão no texto
   for (const [k, v] of Object.entries(semPesoBruto)) assert.equal(r.campos[k] ?? '', v, k);
   assert.deepEqual(r.naoLidos, []);
@@ -168,4 +168,51 @@ test('pontilhado lido como número enorme é ignorado e pega o número certo', (
   assert.equal(r.campos.entregues, '38.000');
   const s = lerAcerto(trocar('Pintos fornecidos.........: 40.000', 'Pintos formecidos 1111008 40.000'));
   assert.equal(s.campos.pintos, '40.000');
+});
+
+// ---- Erros vistos nos acertos reais, reproduzidos com números inventados ----
+test('condenação sem a quantidade não pega número da coluna da direita', () => {
+  const r = lerAcerto(trocar('Condenação total..........: 150 0,395% Crescimento diário (GR).: 77,02', 'Condenação total..........: o 0,000%& Crescimento diário (GR).: 77,02'));
+  assert.equal(r.campos.condenacaoTotalPct, '0,000');
+  const s = lerAcerto(trocar('Condenação parcial........: 3000 7,895% Conversão alimentar (KG): 1,488', 'Condenação parcial........: 3000 Conversão alimentar (KG): 1,488'));
+  assert.equal(s.campos.condenacaoParcialPct, '');
+});
+
+test('porcentagem com lixo no fim fica com 3 casas', () => {
+  assert.equal(lerAcerto(trocar('150 0,395%', '150 0,395%4')).campos.condenacaoTotalPct, '0,395');
+  assert.equal(lerAcerto(trocar('3000 7,895%', '3000 7,8958')).campos.condenacaoParcialPct, '7,895');
+});
+
+test('troca de cama é o último número da linha', () => {
+  assert.equal(lerAcerto(trocar('Troca cama..............: 3', 'Troca CaMA.. 11. cccecaeecol 3')).campos.trocaCama, '3');
+  assert.equal(lerAcerto(trocar('Troca cama..............: 3', 'Troca CBR... s.caíicicia.? 3')).campos.trocaCama, '3');
+});
+
+test('idade achada pela linha da data de alojamento quando o rótulo vem torto', () => {
+  assert.equal(lerAcerto(trocar('Idade do lote...........: 40,25', 'Tdade do 10T8. vcs? 40,25')).campos.idade, '40,25');
+});
+
+test('entregues com vírgula no lugar do ponto de milhar', () => {
+  assert.equal(lerAcerto(trocar('Frangos entregues.........: 38.000', 'Frangos entregues.........:º 38,000')).campos.entregues, '38.000');
+});
+
+test('linhagem com uma letra a mais e peso com rótulo torto', () => {
+  const r = lerAcerto(trocar('000-ROSS', '000-ROSSS').replace('Peso médio vivo.........: 3,100', 'Peso médio vVivo.........: 3,100'));
+  assert.equal(r.campos.linhagem, 'ROSS');
+  assert.equal(r.campos.pesoDigitos, '3100');
+});
+
+test('valor por ave vem da linha da nota quando a própria linha falha', () => {
+  const r = lerAcerto(trocar('Valor por ave entregue.......: 1,85', 'Valor por ave entregue.......: 185'));
+  assert.equal(r.campos.valorPorAve, '1,85');
+  const s = lerAcerto(trocar('Valor por ave entregue.......: 1,85\n', ''));
+  assert.equal(s.campos.valorPorAve, '1,85');
+});
+
+test('valor recebido sem centavos lidos não é aceito e usa a nota', () => {
+  assert.equal(lerAcerto(trocar('(=) Total pagar c/contribuições..: 70.123,45', 'PTI Total pagar e/contribuições..: SI 6S6 6)')).campos.valorRecebido, '70.123,45');
+});
+
+test('peso bruto achado pela linha do índice quando o rótulo vem embaralhado', () => {
+  assert.equal(lerAcerto(trocar('Peso bruto................: 117.800,00', 'PESO DEUCO: ceu 117.800,00')).campos.pesoBrutoKg, '117.800,00');
 });
