@@ -1,5 +1,5 @@
 // Aba Calculadora: faz a conta de IEP na hora. Nada fica guardado (os números somem ao fechar o app).
-import { el, campo, confirmar, kg, dataBR, blocoIep, indices, mostrarErro } from './comum.js';
+import { el, campo, confirmar, kg, dataBR, blocoIep, indices, mostrarErro, formatarEnquantoDigita } from './comum.js';
 import { loteVazio, validarLote, calcularLote, somaEntregas, racaoConsumida } from '../calculo.js';
 import { novoId } from '../estado.js';
 import { classificar } from '../classificacao.js';
@@ -19,9 +19,12 @@ export function desenhar(container, app) {
   const mudarRacao = (mudancas) => guardar({ ...lote, racao: { ...lote.racao, ...mudancas } });
 
   const texto = (nome, attrs = {}) => el('input', {
-    type: 'text', id: `c-${nome}`, value: lote[nome], autocomplete: 'off', ...attrs,
+    type: 'text', id: `c-${nome}`, value: lote[nome], autocomplete: 'off',
     oninput: (e) => { guardar({ ...lote, [nome]: e.target.value }); atualizar(); },
+    ...attrs,
   });
+  // Pontos de milhar automáticos (ex.: 1400 → 1.400).
+  const milhar = (nome) => (e) => { guardar({ ...lote, [nome]: formatarEnquantoDigita(e.target, 0) }); atualizar(); };
 
   function render() {
     container.replaceChildren(
@@ -31,8 +34,8 @@ export function desenhar(container, app) {
       el('div', { class: 'colunas' }, el('div', { class: 'col-principal' },
       el('section', { class: 'card' },
         el('div', { class: 'grade' },
-          campo('Aves alojadas', texto('alojadas', { inputmode: 'numeric' }), { erro: 'alojadas' }),
-          campo('Aves mortas e descartadas', texto('mortasDescartadas', { inputmode: 'numeric' }),
+          campo('Aves alojadas', texto('alojadas', { inputmode: 'numeric', oninput: milhar('alojadas') }), { erro: 'alojadas' }),
+          campo('Aves mortas e descartadas', texto('mortasDescartadas', { inputmode: 'numeric', oninput: milhar('mortasDescartadas') }),
             { dica: 'soma das mortes e dos descartes na granja', erro: 'mortasDescartadas' })),
         el('div', { class: 'grade' },
           campo('Peso médio (kg)', el('input', {
@@ -73,7 +76,7 @@ export function desenhar(container, app) {
     if (modo === 'total') {
       partes.push(campo('Ração consumida (kg)', el('input', {
         type: 'text', id: 'c-total', inputmode: 'decimal', autocomplete: 'off', value: lote.racao.total, placeholder: 'Ex.: 95.200',
-        oninput: (e) => { mudarRacao({ total: e.target.value }); atualizar(); },
+        oninput: (e) => { mudarRacao({ total: formatarEnquantoDigita(e.target, 2) }); atualizar(); },
       }), { dica: 'já descontada a sobra', erro: 'racao' }));
       return partes;
     }
@@ -81,7 +84,7 @@ export function desenhar(container, app) {
     const emEdicao = lote.racao.entregas.find((e) => e.id === editando);
     const kgEntrada = el('input', {
       type: 'text', id: 'c-entrega-kg', inputmode: 'decimal', autocomplete: 'off', value: rascunho.kg, placeholder: 'Ex.: 12.000',
-      oninput: (e) => { rascunho.kg = e.target.value; },
+      oninput: (e) => { rascunho.kg = formatarEnquantoDigita(e.target, 2); },
     });
     const dataEntrada = el('input', { type: 'date', id: 'c-entrega-data', value: rascunho.data, oninput: (e) => { rascunho.data = e.target.value; } });
     const erroEntrega = el('p', { class: 'erro' });
@@ -139,7 +142,7 @@ export function desenhar(container, app) {
       el('div', { class: 'total' }, el('span', {}, 'Total entregue'), el('span', { id: 'total-entregue' })),
       campo('Sobra de ração (kg)', el('input', {
         type: 'text', id: 'c-sobra', inputmode: 'decimal', autocomplete: 'off', value: lote.racao.sobra, placeholder: '0',
-        oninput: (e) => { mudarRacao({ sobra: e.target.value }); atualizar(); },
+        oninput: (e) => { mudarRacao({ sobra: formatarEnquantoDigita(e.target, 2) }); atualizar(); },
       }), { opcional: true, erro: 'sobra' }),
       el('div', { class: 'total destaque' }, el('span', {}, 'Ração consumida'), el('span', { id: 'consumo' })),
     );

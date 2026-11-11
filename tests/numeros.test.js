@@ -33,3 +33,28 @@ test('pesoEmKg converte dígitos em kg', () => {
   assert.equal(pesoEmKg('2850'), 2.85);
   assert.ok(Number.isNaN(pesoEmKg('')));
 });
+
+test('pontos de milhar aparecem enquanto digita', async () => {
+  const { mascaraMilhar } = await import('../js/numeros.js');
+  assert.equal(mascaraMilhar('80000', 2), '80.000');
+  assert.equal(mascaraMilhar('1400', 0), '1.400');
+  assert.equal(mascaraMilhar('1234567', 0), '1.234.567');
+  assert.equal(mascaraMilhar('80000,', 2), '80.000,');
+  assert.equal(mascaraMilhar('80000,5', 2), '80.000,5');
+  assert.equal(mascaraMilhar('80.000,555', 2), '80.000,55');
+  assert.equal(mascaraMilhar('8.0000', 2), '80.000');
+  assert.equal(mascaraMilhar(',5', 2), '0,5');
+  assert.equal(mascaraMilhar('0012', 0), '12');
+  assert.equal(mascaraMilhar('12,5', 0), '125');
+  assert.equal(mascaraMilhar('R$ abc', 2), '');
+  assert.equal(mascaraMilhar('', 2), '');
+});
+
+test('cursor fica depois do mesmo dígito', async () => {
+  const { posicaoCursor } = await import('../js/numeros.js');
+  assert.equal(posicaoCursor('80.000', 3), 4);
+  assert.equal(posicaoCursor('80.000', 5), 6);
+  assert.equal(posicaoCursor('80.000,5', 6), 7); // conta dígitos e a vírgula
+  assert.equal(posicaoCursor('80.000,5', 7), 8);
+  assert.equal(posicaoCursor('1.400', 0), 0);
+});

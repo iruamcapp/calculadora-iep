@@ -1,5 +1,5 @@
 // Ajudantes de interface usados pelas três abas.
-import { formatar } from '../numeros.js';
+import { formatar, mascaraMilhar, posicaoCursor } from '../numeros.js';
 
 const PROPRIEDADES = new Set(['value', 'checked', 'selected', 'disabled', 'hidden']);
 
@@ -104,4 +104,18 @@ export function recolher(elemento, depois) {
   const terminar = () => { if (!feito) { feito = true; depois(); } };
   elemento.animate(quadros, { duration: 250, easing: SAIDA, fill: 'forwards' }).onfinish = terminar;
   setTimeout(terminar, 300);
+}
+
+/** Formata o campo com pontos de milhar enquanto a pessoa digita, sem o cursor pular. Devolve o texto novo. */
+export function formatarEnquantoDigita(input, casas) {
+  const ate = input.selectionStart ?? input.value.length;
+  const contaveis = casas > 0 ? /[\d,]/g : /\d/g;
+  const antes = (input.value.slice(0, ate).match(contaveis) ?? []).length;
+  const novo = mascaraMilhar(input.value, casas);
+  if (novo !== input.value) {
+    input.value = novo;
+    const p = posicaoCursor(novo, antes);
+    try { input.setSelectionRange(p, p); } catch { /* campo sem cursor */ }
+  }
+  return novo;
 }

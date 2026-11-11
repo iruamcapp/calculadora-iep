@@ -1,5 +1,5 @@
 // Formulário de lançamento/edição de um lote. Os campos seguem a ordem do acerto da Aurora.
-import { el, campo, confirmar, revelar, mostrarErro } from './comum.js';
+import { el, campo, confirmar, revelar, mostrarErro, formatarEnquantoDigita } from './comum.js';
 import {
   idadeSugerida, validarRascunho, avisosRascunho, rascunhoParaLote, previaRascunho,
 } from '../lancamento.js';
@@ -32,6 +32,9 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     ...attrs, // vem por último para um oninput próprio (datas, idade) substituir o padrão
   });
 
+  // Pontos de milhar automáticos (ex.: 80000 → 80.000); casas = quantos números depois da vírgula.
+  const milhar = (nome, casas) => (e) => mudar(nome, formatarEnquantoDigita(e.target, casas));
+
   const idade = entrada('idade', {
     inputmode: 'decimal',
     oninput: (e) => { r.idadeEditada = true; mudar('idade', e.target.value); },
@@ -62,7 +65,7 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     el('div', { class: 'grade' },
       campo('Linhagem', opcoes('linhagem', [['', '—'], ['COBB', 'Cobb'], ['ROSS', 'Ross'], ['HUBBARD', 'Hubbard'], ['OUTRA', 'Outra']])),
       campo('Sexo', opcoes('sexo', [['', '—'], ['MACHO', 'Macho'], ['FEMEA', 'Fêmea'], ['MISTO', 'Misto']]))),
-    el('div', { class: 'grade' }, EXTRAS.map(([nome, rotulo, modo]) => campo(rotulo, entrada(nome, { inputmode: modo }), { erro: nome }))),
+    el('div', { class: 'grade' }, EXTRAS.map(([nome, rotulo, modo]) => campo(rotulo, entrada(nome, { inputmode: modo, ...(nome === 'pesoBrutoKg' ? { oninput: milhar(nome, 2) } : {}) }), { erro: nome }))),
     campo('Observações', el('textarea', { id: 'f-observacoes', rows: 3, oninput: (e) => mudar('observacoes', e.target.value) }, r.observacoes)),
   );
   const temExtras = ['iepAurora', 'linhagem', 'sexo', 'observacoes', ...EXTRAS.map(([n]) => n)].some((k) => String(r[k] ?? '').trim());
@@ -86,12 +89,12 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
         campo('Início do carregamento', data('dataCarregamento'), { erro: 'dataCarregamento' })),
       campo('Idade do lote (dias)', idade, { dica: 'Calculada pelas datas. Pode corrigir pela do acerto (ex.: 39,68).', erro: 'idade' }),
       el('div', { class: 'grade' },
-        campo('Pintos alojados', entrada('pintos', { inputmode: 'numeric', placeholder: 'Ex.: 39.000' }), { erro: 'pintos' }),
-        campo('Frangos entregues', entrada('entregues', { inputmode: 'numeric', placeholder: 'Ex.: 37.800' }), { erro: 'entregues' })),
+        campo('Pintos alojados', entrada('pintos', { inputmode: 'numeric', placeholder: 'Ex.: 39.000', oninput: milhar('pintos', 0) }), { erro: 'pintos' }),
+        campo('Frangos entregues', entrada('entregues', { inputmode: 'numeric', placeholder: 'Ex.: 37.800', oninput: milhar('entregues', 0) }), { erro: 'entregues' })),
       el('div', { class: 'grade' },
         campo('Peso médio (kg)', peso, { erro: 'pesoDigitos' }),
-        campo('Ração consumida (kg)', entrada('racaoKg', { inputmode: 'decimal', placeholder: 'Ex.: 175.300' }), { erro: 'racaoKg' })),
-      campo('Valor recebido (R$)', entrada('valorRecebido', { inputmode: 'decimal', placeholder: 'Ex.: 64.633,75' }),
+        campo('Ração consumida (kg)', entrada('racaoKg', { inputmode: 'decimal', placeholder: 'Ex.: 175.300', oninput: milhar('racaoKg', 2) }), { erro: 'racaoKg' })),
+      campo('Valor recebido (R$)', entrada('valorRecebido', { inputmode: 'decimal', placeholder: 'Ex.: 64.633,75', oninput: milhar('valorRecebido', 2) }),
         { dica: 'O "Total pagar c/ contribuições" do acerto.', erro: 'valorRecebido' }),
     )),
     el('div', { class: 'col-lateral' },

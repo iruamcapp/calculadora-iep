@@ -24,3 +24,27 @@ export function mascaraPeso(texto) {
 export function pesoEmKg(digitos) {
   return digitos ? Number(digitos) / 1000 : NaN;
 }
+
+/**
+ * Coloca os pontos de milhar enquanto a pessoa digita: "80000" → "80.000", "80000,5" → "80.000,5".
+ * Aceita uma vírgula com até `casas` dígitos depois dela (com casas = 0, a vírgula é ignorada).
+ */
+export function mascaraMilhar(texto, casas) {
+  const s = String(texto ?? '');
+  const i = casas > 0 ? s.indexOf(',') : -1;
+  const inteira = (i < 0 ? s : s.slice(0, i)).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const decimal = i < 0 ? null : s.slice(i + 1).replace(/\D/g, '').slice(0, casas);
+  if (!inteira && decimal == null) return '';
+  const agrupada = (inteira || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return decimal == null ? agrupada : `${agrupada},${decimal}`;
+}
+
+/** Posição do cursor logo depois do n-ésimo dígito/vírgula do texto (para o cursor não pular ao formatar). */
+export function posicaoCursor(texto, n) {
+  if (n <= 0) return 0;
+  let contados = 0;
+  for (let i = 0; i < texto.length; i++) {
+    if (/[\d,]/.test(texto[i]) && ++contados === n) return i + 1;
+  }
+  return texto.length;
+}
