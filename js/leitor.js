@@ -24,6 +24,7 @@ async function obterTesseract() {
   try {
     estado.worker = await window.Tesseract.createWorker('por', 1, {
       workerPath: `${VENDOR}tesseract/worker.min.js`,
+      workerBlobURL: false, // carrega o arquivo de verdade, para o service worker guardá-lo e funcionar sem internet
       corePath: `${VENDOR}tesseract/core`, // escolhe sozinho a versão com ou sem SIMD
       langPath: `${VENDOR}tesseract/lang`,
       gzip: true,
