@@ -91,3 +91,12 @@ test('ida e volta', () => {
   const lote = rascunhoParaLote(rascunhoExemplo, meta);
   assert.deepEqual(rascunhoParaLote(loteParaRascunho(lote), meta), lote);
 });
+
+test('prévia aparece só com os números da conta', async () => {
+  const { previaRascunho } = await import('../js/lancamento.js');
+  const p = previaRascunho({ ...rascunhoExemplo, numero: '', valorRecebido: '', dataAlojamento: '' });
+  perto(p.ca, 1.5);
+  assert.equal(p.iep, 495);
+  assert.equal(previaRascunho({ ...rascunhoExemplo, iepAurora: 'abc' }).iepCalculado, true);
+  assert.equal(previaRascunho({ ...rascunhoExemplo, pintos: '' }), null);
+});

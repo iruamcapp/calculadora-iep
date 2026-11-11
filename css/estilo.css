@@ -175,3 +175,46 @@ button.perigo { color: var(--erro); }
 #aviso.visivel { opacity: 1; transform: translate(-50%, 0); }
 
 .nota-calc { color: var(--muted); font-size: .9rem; margin: -8px 0 16px; }
+
+/* ---------- Aba Lotes ---------- */
+:root { --destaque: #d5ebdd; }
+@media (prefers-color-scheme: dark) { :root { --destaque: #24412f; } }
+button { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+button:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { button, button:active { transition: none; transform: none; } }
+
+.topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.topo h1 { margin: 0; }
+.faltando { border-left: 4px solid var(--medio); }
+.faltando p { margin: 0 0 10px; }
+.faltando strong { color: var(--medio); }
+.filtro { padding: 12px 16px; }
+.vazio-lotes p { margin: 0 0 6px; }
+
+.lotes { list-style: none; padding: 0; margin: 0; }
+.lote { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; }
+.lote summary { list-style: none; display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; cursor: pointer; }
+.lote summary::-webkit-details-marker { display: none; }
+.lote .num { font-size: 1.9rem; font-weight: 800; line-height: 1; text-align: center; color: var(--accent); }
+.lote .num small { display: block; font-size: .68rem; font-weight: 600; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.lote .meio span { display: block; color: var(--muted); font-size: .85rem; }
+.lote .meio b { font-size: 1.08rem; }
+.lote .dir { text-align: right; }
+.lote .dir b { display: block; font-size: 1.35rem; line-height: 1.1; }
+.lote.incompleto .meio b { color: var(--medio); font-size: .92rem; font-weight: 600; }
+.lote .corpo { padding: 0 16px 16px; }
+.lote .corpo .dica { margin: 0 0 12px; }
+.marca { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; max-width: 90px; }
+
+/* ---------- Formulário de lote ---------- */
+.previa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.previa .indice strong { font-size: 1rem; }
+.avisos { list-style: none; padding: 0; margin: 10px 0 0; }
+.avisos:empty { display: none; }
+.avisos li { color: var(--medio); font-size: .9rem; padding: 6px 0 6px 22px; position: relative; }
+.avisos li::before { content: "!"; position: absolute; left: 4px; font-weight: 800; }
+details.mais summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 4px 0; }
+details.mais[open] summary { margin-bottom: 12px; }
+details.mais .miolo { overflow: hidden; }
+textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); resize: vertical; }
+textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }

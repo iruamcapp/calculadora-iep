@@ -1,0 +1,145 @@
+// Formulário de lançamento/edição de um lote. Os campos seguem a ordem do acerto da Aurora.
+import { el, campo, confirmar, revelar } from './comum.js';
+import {
+  idadeSugerida, validarRascunho, avisosRascunho, rascunhoParaLote, previaRascunho,
+} from '../lancamento.js';
+import { salvarLote, acharDuplicado, excluirLote, novoId } from '../estado.js';
+import { formatar, mascaraPeso } from '../numeros.js';
+
+const EXTRAS = [
+  ['caAjustada', 'Conversão alim. ajustada', 'decimal'],
+  ['mortalidadeAjustada', 'Mortalidade ajustada (%)', 'decimal'],
+  ['condenacaoTotalPct', 'Condenação total (%)', 'decimal'],
+  ['condenacaoParcialPct', 'Condenação parcial (%)', 'decimal'],
+  ['pesoBrutoKg', 'Peso bruto (kg)', 'decimal'],
+  ['valorPorAve', 'Valor por ave entregue (R$)', 'decimal'],
+  ['precoKgBonif', 'Preço por kg c/ bonificação (R$)', 'decimal'],
+  ['trocaCama', 'Troca de cama', 'numeric'],
+];
+
+/**
+ * @param {{ rascunho: object, loteId?: string, aoMudar: (r: object) => void, aoTerminar: (salvoId?: string) => void }} opcoes
+ * O rascunho é alterado no lugar (é do dono da tela), e aoMudar avisa a cada tecla.
+ */
+export function desenharFormulario(container, app, { rascunho: r, loteId, aoMudar, aoTerminar }) {
+  const { estado } = app;
+  let mostrarVazios = false;
+
+  const mudar = (campoNome, valor) => { r[campoNome] = valor; aoMudar(r); atualizar(); };
+  const entrada = (nome, attrs = {}) => el('input', {
+    type: 'text', id: `f-${nome}`, value: r[nome], autocomplete: 'off',
+    oninput: (e) => mudar(nome, e.target.value),
+    ...attrs, // vem por último para um oninput próprio (datas, idade) substituir o padrão
+  });
+
+  const idade = entrada('idade', {
+    inputmode: 'decimal',
+    oninput: (e) => { r.idadeEditada = true; mudar('idade', e.target.value); },
+  });
+  const data = (nome) => entrada(nome, {
+    type: 'date',
+    oninput: (e) => {
+      r[nome] = e.target.value;
+      if (!r.idadeEditada) { r.idade = idadeSugerida(r); idade.value = r.idade; }
+      aoMudar(r); atualizar();
+    },
+  });
+  const opcoes = (nome, lista) => el('select', { id: `f-${nome}`, onchange: (e) => mudar(nome, e.target.value) },
+    lista.map(([valor, rotulo]) => el('option', { value: valor, selected: r[nome] === valor }, rotulo)));
+
+  const peso = el('input', {
+    type: 'text', id: 'f-peso', inputmode: 'numeric', autocomplete: 'off', placeholder: '0,000', value: mascaraPeso(r.pesoDigitos),
+    oninput: (e) => {
+      const digitos = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
+      e.target.value = mascaraPeso(digitos);
+      mudar('pesoDigitos', digitos);
+    },
+  });
+
+  const miolo = el('div', { class: 'miolo' },
+    campo('Índice eficiência da Aurora', entrada('iepAurora', { inputmode: 'decimal', placeholder: 'Ex.: 530' }),
+      { dica: 'Se preencher, é este que vale nas estatísticas.', erro: 'iepAurora' }),
+    el('div', { class: 'grade' },
+      campo('Linhagem', opcoes('linhagem', [['', '—'], ['COBB', 'Cobb'], ['ROSS', 'Ross'], ['HUBBARD', 'Hubbard'], ['OUTRA', 'Outra']])),
+      campo('Sexo', opcoes('sexo', [['', '—'], ['MACHO', 'Macho'], ['FEMEA', 'Fêmea'], ['MISTO', 'Misto']]))),
+    el('div', { class: 'grade' }, EXTRAS.map(([nome, rotulo, modo]) => campo(rotulo, entrada(nome, { inputmode: modo }), { erro: nome }))),
+    campo('Observações', el('textarea', { id: 'f-observacoes', rows: 3, oninput: (e) => mudar('observacoes', e.target.value) }, r.observacoes)),
+  );
+  const temExtras = ['iepAurora', 'linhagem', 'sexo', 'observacoes', ...EXTRAS.map(([n]) => n)].some((k) => String(r[k] ?? '').trim());
+  const mais = el('details', { class: 'mais', open: temExtras }, el('summary', {}, 'Mais detalhes do acerto (opcional)'), miolo);
+  revelar(mais);
+
+  const editando = Boolean(loteId);
+  container.replaceChildren(
+    el('div', { class: 'topo' },
+      el('h1', {}, editando ? 'Editar lote' : 'Lançar lote'),
+      el('button', { type: 'button', class: 'pequeno', onclick: cancelar }, 'Cancelar')),
+    el('section', { class: 'card' },
+      el('div', { class: 'grade' },
+        campo('Aviário', el('select', { id: 'f-aviario', onchange: (e) => mudar('aviarioId', e.target.value) },
+          estado.aviarios.map((a) => el('option', { value: a.id, selected: a.id === r.aviarioId }, a.nome))), { erro: 'aviarioId' }),
+        campo('Número do lote', entrada('numero', { inputmode: 'numeric', placeholder: 'Ex.: 12' }), { erro: 'numero' })),
+      el('div', { class: 'grade' },
+        campo('Data de alojamento', data('dataAlojamento'), { erro: 'dataAlojamento' }),
+        campo('Início do carregamento', data('dataCarregamento'), { erro: 'dataCarregamento' })),
+      campo('Idade do lote (dias)', idade, { dica: 'Calculada pelas datas. Pode corrigir pela do acerto (ex.: 39,68).', erro: 'idade' }),
+      el('div', { class: 'grade' },
+        campo('Pintos alojados', entrada('pintos', { inputmode: 'numeric', placeholder: 'Ex.: 39.000' }), { erro: 'pintos' }),
+        campo('Frangos entregues', entrada('entregues', { inputmode: 'numeric', placeholder: 'Ex.: 37.800' }), { erro: 'entregues' })),
+      el('div', { class: 'grade' },
+        campo('Peso médio (kg)', peso, { erro: 'pesoDigitos' }),
+        campo('Ração consumida (kg)', entrada('racaoKg', { inputmode: 'decimal', placeholder: 'Ex.: 175.300' }), { erro: 'racaoKg' })),
+      campo('Valor recebido (R$)', entrada('valorRecebido', { inputmode: 'decimal', placeholder: 'Ex.: 64.633,75' }),
+        { dica: 'O "Total pagar c/ contribuições" do acerto.', erro: 'valorRecebido' }),
+    ),
+    el('section', { class: 'card', 'aria-live': 'polite' }, el('h2', {}, 'Como ficou o lote'), el('div', { id: 'f-previa' }), el('ul', { class: 'avisos', id: 'f-avisos' })),
+    el('section', { class: 'card' }, mais),
+    el('button', { type: 'button', class: 'primario largo', onclick: salvar }, editando ? 'Salvar alterações' : 'Salvar lote'),
+  );
+  atualizar();
+
+  function atualizar() {
+    const erros = validarRascunho(r);
+    container.querySelectorAll('[data-erro]').forEach((p) => {
+      const e = erros.find((x) => x.campo === p.dataset.erro && (x.tipo === 'invalido' || mostrarVazios));
+      p.textContent = e ? e.mensagem : '';
+    });
+    const previa = container.querySelector('#f-previa');
+    const i = previaRascunho(r);
+    if (i) {
+      previa.replaceChildren(el('div', { class: 'previa' },
+        el('div', { class: 'indice' }, el('span', {}, 'Mortalidade'), el('strong', {}, `${formatar(i.mortalidade, 2)} %`)),
+        el('div', { class: 'indice' }, el('span', {}, 'Conversão'), el('strong', {}, formatar(i.ca, 3))),
+        el('div', { class: 'indice' }, el('span', {}, i.iepCalculado ? 'IEP do app' : 'IEP da Aurora'), el('strong', {}, formatar(i.iep, 0)))));
+    } else {
+      previa.replaceChildren(el('p', { class: 'vazio' }, 'Preencha pintos, entregues, peso, ração e idade para ver a conta.'));
+    }
+    container.querySelector('#f-avisos').replaceChildren(...avisosRascunho(r).map((a) => el('li', {}, a)));
+  }
+
+  function cancelar() {
+    if (!confirmar(editando ? 'Sair sem salvar as alterações?' : 'Sair e descartar o lote que você está lançando?')) return;
+    aoTerminar();
+  }
+
+  function salvar() {
+    mostrarVazios = true;
+    atualizar();
+    const primeiroErro = [...container.querySelectorAll('[data-erro]')].find((p) => p.textContent);
+    if (primeiroErro) {
+      if (primeiroErro.closest('details') && !mais.open) mais.open = true;
+      (primeiroErro.closest('.campo') ?? primeiroErro).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      app.avisar('Confira os campos marcados.');
+      return;
+    }
+    const numero = Number(r.numero);
+    const aviario = estado.aviarios.find((a) => a.id === r.aviarioId);
+    const repetido = acharDuplicado(estado, r.aviarioId, numero, loteId);
+    if (repetido && !confirmar(`Já existe o lote ${numero} no ${aviario.nome}. Substituir pelo que você digitou?`)) return;
+    const id = repetido?.id ?? loteId ?? novoId();
+    const lote = rascunhoParaLote(r, { id, origem: 'manual', lancadoEm: new Date().toISOString() });
+    app.alterar((e) => salvarLote(repetido && loteId ? excluirLote(e, loteId) : e, lote), false);
+    app.avisar(`Lote ${numero} salvo.`);
+    aoTerminar(id);
+  }
+}

@@ -140,3 +140,11 @@ export function indicadores(lote) {
     iepCalculado: aurora == null,
   };
 }
+
+/** Indicadores para mostrar enquanto o lote é digitado; null se faltar algum número da conta. */
+export function previaRascunho(r) {
+  const n = numerosDoRascunho(r);
+  if (![n.pintos, n.entregues, n.pesoMedio, n.racaoKg, n.idade].every(positivo)) return null;
+  const aurora = lerValor(r.iepAurora);
+  return indicadores({ ...n, extras: { iepAurora: Number.isFinite(aurora) ? aurora : null } });
+}

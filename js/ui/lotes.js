@@ -1,9 +1,148 @@
-// Aba Lotes: lista dos lotes lançados, aviso de lote faltando e lançamento.
-import { el } from './comum.js';
+// Aba Lotes: lista dos lotes lançados, aviso de lote faltando e lançamento/edição.
+import { el, campo, confirmar, dataBR, diaLocal, piscar, recolher } from './comum.js';
+import { desenharFormulario } from './formulario-lote.js';
+import { rascunhoVazio, loteParaRascunho, indicadores } from '../lancamento.js';
+import { listarLotes, excluirLote, marcarNaoExiste } from '../estado.js';
+import { lotesFaltando } from '../estatisticas.js';
+import { classificar } from '../classificacao.js';
+import { formatar } from '../numeros.js';
 
-export function desenhar(container) {
-  container.replaceChildren(
-    el('h1', {}, 'Lotes'),
-    el('p', { class: 'card vazio' }, 'Nenhum lote lançado ainda.'),
-  );
+// Ficam fora da função para não se perderem ao redesenhar ou trocar de aba.
+let formulario = null; // { rascunho, loteId } enquanto o formulário está aberto
+let recemSalvo = null; // id do lote que acabou de ser salvo, para destacar na lista
+
+const reais = (n) => `R$ ${formatar(n, 2)}`;
+const reaisCurto = (n) => `R$ ${formatar(n, 0)}`;
+
+export function desenhar(container, app, opcoes = {}) {
+  const { estado } = app;
+  const umAviario = estado.aviarios.length === 1;
+  const filtro = estado.aviarios.some((a) => a.id === estado.prefs.aviarioLotes) ? estado.prefs.aviarioLotes : 'todos';
+  const nomeAviario = (id) => estado.aviarios.find((a) => a.id === id)?.nome ?? '—';
+
+  if (opcoes.lancar) {
+    const aviarioId = opcoes.aviarioId ?? (filtro !== 'todos' ? filtro : estado.aviarios[0].id);
+    formulario = { rascunho: rascunhoVazio(aviarioId, opcoes.numero ?? ''), loteId: null };
+  }
+  if (formulario) {
+    desenharFormulario(container, app, {
+      ...formulario,
+      aoMudar: () => {},
+      aoTerminar: (salvoId) => { formulario = null; recemSalvo = salvoId ?? null; app.irPara('lotes'); },
+    });
+    return;
+  }
+
+  const abrirFormulario = (rascunho, loteId = null) => { formulario = { rascunho, loteId }; app.irPara('lotes'); };
+  const lotes = listarLotes(estado, filtro);
+  const avisos = estado.aviarios
+    .filter((a) => filtro === 'todos' || a.id === filtro)
+    .map((a) => ({ aviario: a, faltam: lotesFaltando(estado.lotes, estado.naoExistem, a.id) }))
+    .filter((x) => x.faltam.length);
+
+  // replaceChildren não aceita listas nem null: achata e tira os vazios.
+  container.replaceChildren(...[
+    el('div', { class: 'topo' },
+      el('h1', {}, 'Lotes'),
+      el('button', { type: 'button', class: 'primario', onclick: () => app.irPara('lotes', { lancar: true }) }, '+ Lançar lote')),
+    avisos.map(avisoFaltando),
+    umAviario ? null : el('section', { class: 'card filtro' },
+      campo('Aviário', el('select', {
+        id: 'c-filtro-lotes',
+        onchange: (e) => app.alterar((s) => ({ ...s, prefs: { ...s.prefs, aviarioLotes: e.target.value } })),
+      },
+      el('option', { value: 'todos', selected: filtro === 'todos' }, 'Todos os aviários'),
+      estado.aviarios.map((a) => el('option', { value: a.id, selected: a.id === filtro }, a.nome))))),
+    lotes.length
+      ? el('ul', { class: 'lotes' }, lotes.map((l) => el('li', {}, item(l))))
+      : el('section', { class: 'card vazio-lotes' },
+        el('p', {}, 'Nenhum lote lançado ainda.'),
+        el('p', { class: 'dica' }, 'Pegue o acerto da Aurora de um lote e toque em "Lançar lote". Com 2 lotes ou mais, a aba Estatísticas mostra os gráficos.')),
+
+  ].flat().filter(Boolean));
+
+  if (recemSalvo) {
+    const novo = container.querySelector(`[data-lote="${recemSalvo}"]`);
+    recemSalvo = null;
+    if (novo) { novo.scrollIntoView({ block: 'nearest' }); piscar(novo); }
+  }
+
+  function avisoFaltando({ aviario, faltam }) {
+    const primeiro = faltam[0];
+    const texto = faltam.length === 1
+      ? [el('strong', {}, `Falta o lote ${primeiro}`), ` do ${aviario.nome}. Ele existiu?`]
+      : [el('strong', {}, `Faltam ${faltam.length} lotes`), ` no ${aviario.nome}: ${listaNumeros(faltam)}. O lote ${primeiro} existiu?`];
+    const cartao = el('section', { class: 'card faltando', role: 'status' },
+      el('p', {}, texto),
+      el('div', { class: 'botoes' },
+        el('button', { type: 'button', class: 'pequeno primario', onclick: () => app.irPara('lotes', { lancar: true, aviarioId: aviario.id, numero: primeiro }) }, `Lançar o lote ${primeiro}`),
+        el('button', {
+          type: 'button', class: 'pequeno',
+          onclick: () => {
+            if (!confirmar(`Confirmar que o lote ${primeiro} do ${aviario.nome} não existe? O aviso dele não volta mais.`)) return;
+            recolher(cartao, () => app.alterar((e) => marcarNaoExiste(e, aviario.id, primeiro)));
+          },
+        }, 'Não existe')));
+    return cartao;
+  }
+
+  function item(l) {
+    const i = indicadores(l);
+    const c = classificar(i.iep, estado.limites);
+    const antigo = l.origem === 'calculadora-antiga';
+    const semValor = l.valorRecebido == null;
+    const linhas = [
+      ['Aviário', nomeAviario(l.aviarioId)],
+      ['Alojamento', dataBR(l.dataAlojamento) || '—'],
+      ['Início do carregamento', dataBR(l.dataCarregamento) || '—'],
+      ['Idade', `${formatar(l.idade, Number.isInteger(l.idade) ? 0 : 2)} dias`],
+      ['Pintos alojados', formatar(l.pintos, 0)],
+      ['Frangos entregues', formatar(l.entregues, 0)],
+      ['Mortalidade', `${formatar(i.mortalidade, 2)} %`],
+      ['Peso médio', `${formatar(l.pesoMedio, 3)} kg`],
+      ['Ração consumida', `${formatar(l.racaoKg, 0)} kg`],
+      ['Conversão alimentar', formatar(i.ca, 3)],
+      ['Ganho médio diário', `${formatar(i.gmd, 1)} g/dia`],
+      ['IEP do app', formatar(i.iepApp, 0)],
+      ['IEP da Aurora', l.extras.iepAurora == null ? '—' : formatar(l.extras.iepAurora, 0)],
+      ['Valor recebido', semValor ? '—' : reais(l.valorRecebido)],
+      ...extrasPreenchidos(l.extras),
+    ];
+
+    return el('details', { class: `lote${semValor ? ' incompleto' : ''}`, 'data-lote': l.id },
+      el('summary', {},
+        el('div', { class: 'num' }, l.numero ?? '?', el('small', {}, nomeAviario(l.aviarioId))),
+        el('div', { class: 'meio' },
+          el('span', {}, l.dataCarregamento ? `Carregado em ${dataBR(l.dataCarregamento)}` : `Finalizado em ${diaLocal(l.lancadoEm)}`),
+          el('b', {}, semValor ? 'Falta o valor recebido' : reaisCurto(l.valorRecebido))),
+        el('div', { class: 'dir' },
+          el('b', { class: `n-${c.nivel}` }, formatar(i.iep, 0)),
+          i.iepCalculado ? el('span', { class: 'marca' }, 'IEP calculado pelo app') : el('span', { class: `selo mini n-${c.nivel}` }, c.nome))),
+      el('div', { class: 'corpo' },
+        antigo ? el('p', { class: 'dica' }, 'Este lote veio da calculadora antiga. Toque em Editar para completar com os dados do acerto.') : null,
+        el('dl', { class: 'dados' }, linhas.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])),
+        el('div', { class: 'botoes' },
+          el('button', { type: 'button', onclick: () => abrirFormulario(loteParaRascunho(l), l.id) }, 'Editar'),
+          el('button', {
+            type: 'button', class: 'perigo',
+            onclick: () => {
+              const nome = l.numero ? `o lote ${l.numero}` : 'este lote';
+              if (confirmar(`Excluir ${nome} do ${nomeAviario(l.aviarioId)}? Não dá para desfazer.`)) app.alterar((e) => excluirLote(e, l.id));
+            },
+          }, 'Excluir'))));
+  }
+}
+
+const listaNumeros = (nums) => (nums.length > 5 ? `${nums.slice(0, 5).join(', ')}…` : `${nums.slice(0, -1).join(', ')} e ${nums.at(-1)}`);
+
+const ROTULOS_EXTRAS = {
+  linhagem: 'Linhagem', sexo: 'Sexo', caAjustada: 'Conversão ajustada', mortalidadeAjustada: 'Mortalidade ajustada (%)',
+  condenacaoTotalPct: 'Condenação total (%)', condenacaoParcialPct: 'Condenação parcial (%)', pesoBrutoKg: 'Peso bruto (kg)',
+  valorPorAve: 'Valor por ave (R$)', precoKgBonif: 'Preço por kg c/ bonif. (R$)', trocaCama: 'Troca de cama', observacoes: 'Observações',
+};
+
+function extrasPreenchidos(extras) {
+  return Object.entries(ROTULOS_EXTRAS)
+    .filter(([k]) => extras[k] != null && extras[k] !== '')
+    .map(([k, rotulo]) => [rotulo, typeof extras[k] === 'number' ? formatar(extras[k], Number.isInteger(extras[k]) ? 0 : 3) : extras[k]]);
 }

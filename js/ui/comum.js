@@ -57,3 +57,44 @@ export function indices(r) {
   ];
   return el('div', { class: 'indices' }, itens.map(([k, v]) => el('div', { class: 'indice' }, el('span', {}, k), el('strong', {}, v))));
 }
+
+// ---------- Movimento leve das telas (sem biblioteca); com "reduzir movimento", só aparece/some ----------
+const reduzMovimento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const SAIDA = 'cubic-bezier(0.23, 1, 0.32, 1)';
+
+/** "Mais detalhes" abre e fecha deslizando. O conteúdo fica num .miolo dentro do <details>. */
+export function revelar(det) {
+  const miolo = det.querySelector('.miolo');
+  det.querySelector('summary').addEventListener('click', (e) => {
+    if (!miolo.animate) return;
+    e.preventDefault();
+    const abrir = !det.open;
+    if (abrir) det.open = true;
+    const altura = `${miolo.scrollHeight}px`;
+    const quadros = reduzMovimento()
+      ? [{ opacity: abrir ? 0 : 1 }, { opacity: abrir ? 1 : 0 }]
+      : [{ height: abrir ? '0px' : altura, opacity: abrir ? 0 : 1 }, { height: abrir ? altura : '0px', opacity: abrir ? 1 : 0 }];
+    const anim = miolo.animate(quadros, { duration: abrir ? 250 : 200, easing: SAIDA });
+    anim.onfinish = () => { if (!abrir) det.open = false; };
+  });
+}
+
+/** Destaque rápido num item (ex.: o lote que acabou de ser salvo). */
+export function piscar(elemento) {
+  elemento.animate?.([{ backgroundColor: 'var(--destaque)' }, { backgroundColor: 'var(--card)' }], { duration: 900, easing: 'ease-out', delay: 150, fill: 'backwards' });
+}
+
+/** Some com um cartão suavemente e depois chama `depois`. */
+export function recolher(elemento, depois) {
+  if (!elemento.animate) { depois(); return; }
+  const h = `${elemento.offsetHeight}px`;
+  const quadros = reduzMovimento()
+    ? [{ opacity: 1 }, { opacity: 0 }]
+    : [{ opacity: 1, height: h }, { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', marginBottom: '0px' }];
+  elemento.style.overflow = 'hidden';
+  // Não depende só do fim da animação (pode atrasar com a tela em segundo plano): no máximo 300 ms.
+  let feito = false;
+  const terminar = () => { if (!feito) { feito = true; depois(); } };
+  elemento.animate(quadros, { duration: 250, easing: SAIDA, fill: 'forwards' }).onfinish = terminar;
+  setTimeout(terminar, 300);
+}
