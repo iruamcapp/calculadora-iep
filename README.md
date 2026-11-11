@@ -1,6 +1,6 @@
-# Lotes e IEP
+# Porteira
 
-Web app (PWA) para o produtor de frango de corte guardar o **histórico dos lotes** (lançados a partir do acerto da integradora), ver **estatísticas, gráficos e comparações** (lote contra lote, ano contra ano, melhor e pior lote, valor recebido) e calcular o **Índice de Eficiência Produtiva**, por aviário.
+Web app (PWA) de gestão da propriedade rural, começando pela avicultura: para o produtor de frango de corte guardar o **histórico dos lotes** (lançados a partir do acerto da integradora), ver **estatísticas, gráficos e comparações** (lote contra lote, ano contra ano, melhor e pior lote, valor recebido) e calcular o **Índice de Eficiência Produtiva**, por aviário.
 Funciona no celular, pode ser instalado na tela inicial e funciona sem internet. Os dados ficam salvos só no aparelho.
 
 `IEP = (Viabilidade % × Peso médio kg) ÷ (Idade dias × Conversão alimentar) × 100`

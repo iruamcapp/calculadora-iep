@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ícones Porteira</title>
+<style>
+  :root { --bg: #f4f6f3; --card: #fff; --text: #1c2420; --muted: #5d6b63; --line: #d9e0db; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121614; --card: #1b211e; --text: #e6ece8; --muted: #9aa8a0; --line: #2e3833; } }
+  body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 1.4rem; margin: 0 0 6px; }
+  p { color: var(--muted); margin: 0 0 20px; }
+  .opcoes { display: flex; flex-wrap: wrap; gap: 20px; }
+  .opcao { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; width: 260px; }
+  .opcao h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  .opcao p { font-size: .88rem; margin: 0 0 14px; min-height: 3em; }
+  .grande svg { width: 160px; height: 160px; display: block; margin: 0 auto 14px; }
+  .tela { display: flex; gap: 16px; justify-content: center; align-items: flex-end; padding: 14px; border-radius: 12px; }
+  .tela.clara { background: #e8ece9; } .tela.escura { background: #0b0f0d; margin-top: 8px; }
+  .app { text-align: center; font-size: 12px; }
+  .tela.clara .app { color: #1c2420; } .tela.escura .app { color: #e6ece8; }
+  .app svg { width: 56px; height: 56px; display: block; margin: 0 auto 4px; }
+  .app.mini svg { width: 32px; height: 32px; }
+</style>
+</head>
+<body>
+<h1>Ícone do app Porteira</h1>
+<p>Cada opção aparece em tamanho grande e em tamanho real, como na tela inicial do celular (fundo claro e escuro).</p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- A: porteira de madeira fechada, com a trave em diagonal -->
+    <symbol id="iconeA" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="112" fill="#1f6f43"/>
+      <g fill="#f4e3c1">
+        <rect x="92" y="150" width="34" height="250" rx="10"/>
+        <rect x="386" y="150" width="34" height="250" rx="10"/>
+        <rect x="126" y="178" width="260" height="30" rx="8"/>
+        <rect x="126" y="246" width="260" height="30" rx="8"/>
+        <rect x="126" y="314" width="260" height="30" rx="8"/>
+        <rect x="236" y="178" width="28" height="166" rx="8"/>
+        <rect x="114" y="244" width="296" height="30" rx="8" transform="rotate(-31 262 259)"/>
+      </g>
+    </symbol>
+    <!-- B: porteira aberta, com o caminho e o sol nascendo -->
+    <symbol id="iconeB" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="112" fill="#1f6f43"/>
+      <circle cx="256" cy="300" r="78" fill="#f2b84b"/>
+      <path d="M0 330 H512 V400 a112 112 0 0 1 -112 112 H112 A112 112 0 0 1 0 400 Z" fill="#185a36"/>
+      <path d="M226 330 L286 330 L340 512 L172 512 Z" fill="#c9a46a"/>
+      <g fill="#f4e3c1">
+        <rect x="70" y="190" width="30" height="190" rx="9"/>
+        <rect x="412" y="190" width="30" height="190" rx="9"/>
+        <polygon points="100,212 196,250 196,272 100,234"/>
+        <polygon points="100,278 196,316 196,338 100,300"/>
+        <rect x="182" y="244" width="22" height="100" rx="7"/>
+        <polygon points="412,212 316,250 316,272 412,234"/>
+        <polygon points="412,278 316,316 316,338 412,300"/>
+        <rect x="308" y="244" width="22" height="100" rx="7"/>
+      </g>
+    </symbol>
+    <!-- C: porteira na frente do galpão (aviário) -->
+    <symbol id="iconeC" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="112" fill="#1f6f43"/>
+      <path d="M96 236 L256 146 L416 236 L416 262 L96 262 Z" fill="#3fa36c"/>
+      <rect x="120" y="262" width="272" height="34" fill="#2f8a57"/>
+      <g fill="#f4e3c1">
+        <rect x="92" y="290" width="30" height="132" rx="9"/>
+        <rect x="390" y="290" width="30" height="132" rx="9"/>
+        <rect x="122" y="306" width="268" height="24" rx="7"/>
+        <rect x="122" y="360" width="268" height="24" rx="7"/>
+        <rect x="243" y="306" width="24" height="78" rx="7"/>
+        <rect x="112" y="333" width="288" height="24" rx="7" transform="rotate(-15 256 345)"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="opcoes">
+  <section class="opcao">
+    <h2>Opção A</h2>
+    <p>Porteira de madeira fechada, simples e fácil de reconhecer mesmo pequena.</p>
+    <div class="grande"><svg role="img" aria-label="Opção A"><use href="#iconeA"/></svg></div>
+    <div class="tela clara"><div class="app"><svg aria-hidden="true"><use href="#iconeA"/></svg>Porteira</div><div class="app mini"><svg aria-hidden="true"><use href="#iconeA"/></svg>pequeno</div></div>
+    <div class="tela escura"><div class="app"><svg aria-hidden="true"><use href="#iconeA"/></svg>Porteira</div><div class="app mini"><svg aria-hidden="true"><use href="#iconeA"/></svg>pequeno</div></div>
+  </section>
+  <section class="opcao">
+    <h2>Opção B</h2>
+    <p>Porteira aberta para o caminho, com o sol nascendo: a ideia de entrar na propriedade.</p>
+    <div class="grande"><svg role="img" aria-label="Opção B"><use href="#iconeB"/></svg></div>
+    <div class="tela clara"><div class="app"><svg aria-hidden="true"><use href="#iconeB"/></svg>Porteira</div><div class="app mini"><svg aria-hidden="true"><use href="#iconeB"/></svg>pequeno</div></div>
+    <div class="tela escura"><div class="app"><svg aria-hidden="true"><use href="#iconeB"/></svg>Porteira</div><div class="app mini"><svg aria-hidden="true"><use href="#iconeB"/></svg>pequeno</div></div>
+  </section>
+  <section class="opcao">
+    <h2>Opção C</h2>
+    <p>Porteira na frente do galpão do aviário: mostra que é um app de granja.</p>
+    <div class="grande"><svg role="img" aria-label="Opção C"><use href="#iconeC"/></svg></div>
+    <div class="tela clara"><div class="app"><svg aria-hidden="true"><use href="#iconeC"/></svg>Porteira</div><div class="app mini"><svg aria-hidden="true"><use href="#iconeC"/></svg>pequeno</div></div>
+    <div class="tela escura"><div class="app"><svg aria-hidden="true"><use href="#iconeC"/></svg>Porteira</div><div class="app mini"><svg aria-hidden="true"><use href="#iconeC"/></svg>pequeno</div></div>
+  </section>
+</div>
+</body>
+</html>

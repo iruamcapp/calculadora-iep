@@ -1,7 +1,7 @@
 {
-  "name": "Lotes e IEP",
-  "short_name": "Lotes",
-  "description": "Histórico, estatísticas e IEP dos lotes de frango de corte",
+  "name": "Porteira",
+  "short_name": "Porteira",
+  "description": "Gestão da propriedade: histórico, estatísticas e IEP dos lotes de frango de corte",
   "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",
