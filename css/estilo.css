@@ -9,7 +9,7 @@
   --erro: #b3261e;
   --excelente: #1565c0;
   --bom: #2e7d32;
-  --medio: #b26a00;
+  --medio: #9a5c00; /* contraste 5,4:1 no branco */
   --ruim: #b3261e;
   --abas-altura: 64px;
 }
@@ -177,8 +177,9 @@ button.perigo { color: var(--erro); }
 .nota-calc { color: var(--muted); font-size: .9rem; margin: -8px 0 16px; }
 
 /* ---------- Aba Lotes ---------- */
-:root { --destaque: #d5ebdd; }
-@media (prefers-color-scheme: dark) { :root { --destaque: #24412f; } }
+:root { --destaque: #d5ebdd; --alerta: #8a5200; }
+@media (prefers-color-scheme: dark) { :root { --destaque: #24412f; --alerta: #f0b44c; } }
+.acoes-form { display: grid; gap: 10px; }
 button { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
 button:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { button, button:active { transition: none; transform: none; } }
@@ -187,7 +188,7 @@ button:active { transform: scale(0.97); }
 .topo h1 { margin: 0; }
 .faltando { border-left: 4px solid var(--medio); }
 .faltando p { margin: 0 0 10px; }
-.faltando strong { color: var(--medio); }
+.faltando strong { color: var(--alerta); }
 .filtro { padding: 12px 16px; }
 .vazio-lotes p { margin: 0 0 6px; }
 
@@ -201,7 +202,7 @@ button:active { transform: scale(0.97); }
 .lote .meio b { font-size: 1.08rem; }
 .lote .dir { text-align: right; }
 .lote .dir b { display: block; font-size: 1.35rem; line-height: 1.1; }
-.lote.incompleto .meio b { color: var(--medio); font-size: .92rem; font-weight: 600; }
+.lote.incompleto .meio b { color: var(--alerta); font-size: .92rem; font-weight: 600; }
 .lote .corpo { padding: 0 16px 16px; }
 .lote .corpo .dica { margin: 0 0 12px; }
 .marca { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; max-width: 90px; }
@@ -211,7 +212,7 @@ button:active { transform: scale(0.97); }
 .previa .indice strong { font-size: 1rem; }
 .avisos { list-style: none; padding: 0; margin: 10px 0 0; }
 .avisos:empty { display: none; }
-.avisos li { color: var(--medio); font-size: .9rem; padding: 6px 0 6px 22px; position: relative; }
+.avisos li { color: var(--alerta); font-size: .9rem; padding: 6px 0 6px 22px; position: relative; }
 .avisos li::before { content: "!"; position: absolute; left: 4px; font-weight: 800; }
 details.mais summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 4px 0; }
 details.mais[open] summary { margin-bottom: 12px; }
@@ -338,3 +339,6 @@ table.anos .and { color: var(--muted); font-size: .75rem; display: block; font-w
 @media (orientation: landscape) and (min-width: 1000px) {
   .resumo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+
+/* Foco do teclado bem visível (o padrão do navegador é muito fino). */
+button:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

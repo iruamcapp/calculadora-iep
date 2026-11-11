@@ -18,11 +18,18 @@ export function el(tag, attrs = {}, ...filhos) {
 
 /** Bloco de formulário: rótulo, campo, dica opcional e espaço para a mensagem de erro do campo. */
 export function campo(rotulo, entrada, { opcional = false, dica, erro } = {}) {
+  if (erro && entrada.id) entrada.setAttribute('aria-describedby', `${entrada.id}-erro`);
   return el('div', { class: 'campo' },
     el('label', { for: entrada.id }, rotulo, opcional ? el('span', { class: 'opcional' }, ' (opcional)') : null),
     entrada,
     dica ? el('p', { class: 'dica' }, dica) : null,
-    erro ? el('p', { class: 'erro', 'data-erro': erro }) : null);
+    erro ? el('p', { class: 'erro', 'data-erro': erro, id: entrada.id ? `${entrada.id}-erro` : null }) : null);
+}
+
+/** Mostra (ou limpa) a mensagem de erro de um campo e marca o campo como inválido para o leitor de tela. */
+export function mostrarErro(p, mensagem) {
+  p.textContent = mensagem;
+  p.closest('.campo')?.querySelector('input, select, textarea')?.setAttribute('aria-invalid', mensagem ? 'true' : 'false');
 }
 
 export const confirmar = (mensagem) => window.confirm(mensagem);

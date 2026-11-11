@@ -2,7 +2,7 @@
 import { el, campo, confirmar, dataBR, diaLocal, piscar, recolher } from './comum.js';
 import { desenharFormulario } from './formulario-lote.js';
 import { rascunhoVazio, loteParaRascunho, indicadores } from '../lancamento.js';
-import { listarLotes, excluirLote, marcarNaoExiste } from '../estado.js';
+import { listarLotes, excluirLote, marcarNaoExiste, proximoNumero } from '../estado.js';
 import { lotesFaltando } from '../estatisticas.js';
 import { classificar } from '../classificacao.js';
 import { formatar } from '../numeros.js';
@@ -22,13 +22,22 @@ export function desenhar(container, app, opcoes = {}) {
 
   if (opcoes.lancar) {
     const aviarioId = opcoes.aviarioId ?? (filtro !== 'todos' ? filtro : estado.aviarios[0].id);
-    formulario = { rascunho: rascunhoVazio(aviarioId, opcoes.numero ?? ''), loteId: null };
+    formulario = { rascunho: rascunhoVazio(aviarioId, opcoes.numero ?? proximoNumero(estado, aviarioId)), loteId: null };
   }
   if (formulario) {
     desenharFormulario(container, app, {
       ...formulario,
       aoMudar: () => {},
-      aoTerminar: (salvoId) => { formulario = null; recemSalvo = salvoId ?? null; app.irPara('lotes'); },
+      aoTerminar: (salvoId, proximo) => {
+        if (proximo) {
+          const { aviarioId } = formulario.rascunho;
+          formulario = { rascunho: rascunhoVazio(aviarioId, proximoNumero(app.estado, aviarioId)), loteId: null };
+        } else {
+          formulario = null;
+          recemSalvo = salvoId ?? null;
+        }
+        app.irPara('lotes');
+      },
     });
     return;
   }
@@ -127,7 +136,7 @@ export function desenhar(container, app, opcoes = {}) {
             type: 'button', class: 'perigo',
             onclick: () => {
               const nome = l.numero ? `o lote ${l.numero}` : 'este lote';
-              if (confirmar(`Excluir ${nome} do ${nomeAviario(l.aviarioId)}? Não dá para desfazer.`)) app.alterar((e) => excluirLote(e, l.id));
+              if (confirmar(`Excluir ${nome} do ${nomeAviario(l.aviarioId)}? Não dá para desfazer.`)) { app.alterar((e) => excluirLote(e, l.id)); app.avisar(`${nome[0].toUpperCase()}${nome.slice(1)} foi excluído.`); }
             },
           }, 'Excluir'))));
   }

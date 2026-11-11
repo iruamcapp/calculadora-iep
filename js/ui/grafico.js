@@ -58,7 +58,7 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
   let L = 340;
   const rolagem = document.createElement('div');
   rolagem.className = 'grafico-rolagem';
-  const svg = no('svg', { role: 'img' });
+  const svg = no('svg', { role: 'group' });
   const grade = no('g', { class: 'grade' }), gBarras = no('g'), gLinha = no('g', { opacity: 0 });
   const caminho = no('path', { class: 'linha-serie' });
   gLinha.append(caminho);

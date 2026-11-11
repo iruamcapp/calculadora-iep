@@ -1,5 +1,5 @@
 // Formulário de lançamento/edição de um lote. Os campos seguem a ordem do acerto da Aurora.
-import { el, campo, confirmar, revelar } from './comum.js';
+import { el, campo, confirmar, revelar, mostrarErro } from './comum.js';
 import {
   idadeSugerida, validarRascunho, avisosRascunho, rascunhoParaLote, previaRascunho,
 } from '../lancamento.js';
@@ -97,7 +97,10 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     el('div', { class: 'col-lateral' },
     el('section', { class: 'card', 'aria-live': 'polite' }, el('h2', {}, 'Como ficou o lote'), el('div', { id: 'f-previa' }), el('ul', { class: 'avisos', id: 'f-avisos' })),
     el('section', { class: 'card' }, mais),
-    el('button', { type: 'button', class: 'primario largo', onclick: salvar }, editando ? 'Salvar alterações' : 'Salvar lote'))),
+    el('div', { class: 'acoes-form' },
+      el('button', { type: 'button', class: 'primario largo', onclick: () => salvar(false) }, editando ? 'Salvar alterações' : 'Salvar lote'),
+      // Para quem vai lançar vários lotes antigos de uma vez: salva e já abre o próximo número.
+      editando ? null : el('button', { type: 'button', class: 'largo', onclick: () => salvar(true) }, 'Salvar e lançar o próximo')))),
   );
   atualizar();
 
@@ -105,7 +108,7 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     const erros = validarRascunho(r);
     container.querySelectorAll('[data-erro]').forEach((p) => {
       const e = erros.find((x) => x.campo === p.dataset.erro && (x.tipo === 'invalido' || mostrarVazios));
-      p.textContent = e ? e.mensagem : '';
+      mostrarErro(p, e ? e.mensagem : '');
     });
     const previa = container.querySelector('#f-previa');
     const i = previaRascunho(r);
@@ -125,7 +128,7 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     aoTerminar();
   }
 
-  function salvar() {
+  function salvar(proximo) {
     mostrarVazios = true;
     atualizar();
     const primeiroErro = [...container.querySelectorAll('[data-erro]')].find((p) => p.textContent);
@@ -143,6 +146,6 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     const lote = rascunhoParaLote(r, { id, origem: 'manual', lancadoEm: new Date().toISOString() });
     app.alterar((e) => salvarLote(repetido && loteId ? excluirLote(e, loteId) : e, lote), false);
     app.avisar(`Lote ${numero} salvo.`);
-    aoTerminar(id);
+    aoTerminar(id, proximo);
   }
 }

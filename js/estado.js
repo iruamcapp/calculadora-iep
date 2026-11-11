@@ -171,3 +171,9 @@ export function listarLotes(estado, filtroAviario) {
     .filter((l) => filtroAviario === 'todos' || l.aviarioId === filtroAviario)
     .sort((a, b) => data(b).localeCompare(data(a)) || (b.numero ?? 0) - (a.numero ?? 0) || b.lancadoEm.localeCompare(a.lancadoEm));
 }
+
+/** Número sugerido para o próximo lote do aviário (o maior + 1), ou '' se ainda não há lotes numerados. */
+export function proximoNumero(estado, aviarioId) {
+  const nums = estado.lotes.filter((l) => l.aviarioId === aviarioId && l.numero != null).map((l) => l.numero);
+  return nums.length ? String(Math.max(...nums) + 1) : '';
+}

@@ -75,7 +75,7 @@ export async function desenhar(container, app) {
   }
 
   function montar() {
-    const chips = (lista, atual, aoEscolher) => el('div', { class: 'chips', role: 'group' }, lista.map(([valor, rotulo]) => el('button', {
+    const chips = (lista, atual, aoEscolher, rotulo) => el('div', { class: 'chips', role: 'group', 'aria-label': rotulo }, lista.map(([valor, rotulo]) => el('button', {
       type: 'button', 'aria-pressed': String(valor === atual), 'data-valor': valor,
       onclick: (e) => {
         e.currentTarget.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
@@ -97,7 +97,7 @@ export async function desenhar(container, app) {
       el('section', { class: 'card largo' }, p.resumo),
       el('section', { class: 'card grafico largo' },
         el('h2', {}, 'Lote a lote'),
-        chips(Object.entries(NOMES_CURTOS), medida, (v) => { medida = v; desenharLoteALote(lotesDoFiltro().lotes); }),
+        chips(Object.entries(NOMES_CURTOS), medida, (v) => { medida = v; desenharLoteALote(lotesDoFiltro().lotes); }, 'O que mostrar no gráfico'),
         p.grafLotes,
         el('div', { class: 'legenda' },
           el('span', {}, el('i', { style: 'background:var(--g-melhor)' }), 'Melhor'),
@@ -107,7 +107,7 @@ export async function desenhar(container, app) {
       p.secAnos,
       el('section', { class: 'card' },
         el('h2', {}, 'Do melhor para o pior'),
-        chips([['valor', 'Valor recebido'], ['iep', 'IEP']], ordem, (v) => { ordem = v; desenharRanking(lotesDoFiltro().lotes); }),
+        chips([['valor', 'Valor recebido'], ['iep', 'IEP']], ordem, (v) => { ordem = v; desenharRanking(lotesDoFiltro().lotes); }, 'Ordenar por'),
         p.ranking),
       el('section', { class: 'card' },
         el('h2', {}, 'Comparar 2 lotes'),

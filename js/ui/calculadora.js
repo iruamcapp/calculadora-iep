@@ -1,5 +1,5 @@
 // Aba Calculadora: faz a conta de IEP na hora. Nada fica guardado (os números somem ao fechar o app).
-import { el, campo, confirmar, kg, dataBR, blocoIep, indices } from './comum.js';
+import { el, campo, confirmar, kg, dataBR, blocoIep, indices, mostrarErro } from './comum.js';
 import { loteVazio, validarLote, calcularLote, somaEntregas, racaoConsumida } from '../calculo.js';
 import { novoId } from '../estado.js';
 import { classificar } from '../classificacao.js';
@@ -151,7 +151,7 @@ export function desenhar(container, app) {
     const erros = validarLote(lote);
     container.querySelectorAll('[data-erro]').forEach((p) => {
       const e = erros.find((x) => x.campo === p.dataset.erro && x.tipo === 'invalido');
-      p.textContent = e ? e.mensagem : '';
+      mostrarErro(p, e ? e.mensagem : '');
     });
 
     const totalEl = container.querySelector('#total-entregue');

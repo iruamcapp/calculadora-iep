@@ -176,3 +176,13 @@ test('dados guardados que não dá para ler ficam copiados antes de recomeçar',
   carregar(vazio);
   assert.ok(!('iep-app-v1-recuperar' in vazio.dados));
 });
+
+test('próximo número do lote vem depois do maior do aviário', async () => {
+  const { proximoNumero } = await import('../js/estado.js');
+  let e = adicionarAviario(estadoInicial(), 'Aviário 2');
+  const [a1, a2] = e.aviarios.map((a) => a.id);
+  assert.equal(proximoNumero(e, a1), '');
+  e = salvarLote(salvarLote(e, lote(a1, 7)), lote(a1, 3));
+  assert.equal(proximoNumero(e, a1), '8');
+  assert.equal(proximoNumero(e, a2), '');
+});
