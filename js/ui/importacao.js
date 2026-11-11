@@ -1,31 +1,78 @@
 // Importação de acertos: escolher o aviário, ler os arquivos (no aparelho), conferir um por um e resumo.
-// O estado fica no módulo: se o produtor trocar de aba, a importação continua ao voltar para a aba Lotes.
+// O estado fica no módulo e também é guardado no aparelho (armazem.js) a cada passo: se a página for
+// atualizada ou o app fechar, a importação continua de onde parou ao abrir de novo.
 import { el, confirmar } from './comum.js';
 import { desenharFormulario } from './formulario-lote.js';
 import { lerAcerto, conferirAcerto, juntarLeituras } from '../acerto.js';
 import { rascunhoVazio } from '../lancamento.js';
+import { guardar, lerGuardado, apagarGuardado } from '../armazem.js';
 
-let imp = null; // { fase, itens, atual, aviarioId, lendo: { arquivo, i, n, progresso }, cancelar, erro }
+const CHAVE = 'importacao';
+
+// { fase, arquivos, proximoArquivo, itens, atual, aviarioId, lendo: { i, n, progresso }, cancelar, erro, pausada }
+let imp = null;
 let app = null;
 
 export const importacaoEmAndamento = () => imp !== null;
+/** A importação está aberta na tela (e não guardada para depois, com o gesto de voltar). */
+export const importacaoVisivel = () => imp !== null && !imp.pausada;
+export function pausarImportacao() { if (imp) imp.pausada = true; }
+export function continuarImportacao() { if (imp) imp.pausada = false; }
+/** Para o aviso na lista de lotes: quantos faltam conferir, ou se ainda está lendo. */
+export function resumoImportacao() {
+  if (!imp) return null;
+  return { fase: imp.fase, faltam: imp.itens.filter((x) => x.situacao === 'lido').length, lendo: imp.lendo, total: imp.arquivos.length };
+}
+export function descartarImportacao() { terminar(false); }
+
+/** Guarda a importação no aparelho (sem as imagens já mostradas, que viram de novo a partir dos arquivos guardados). */
+let esperaGuardar;
+function guardarImportacao(agora = true) {
+  clearTimeout(esperaGuardar);
+  if (!agora) { esperaGuardar = setTimeout(() => guardarImportacao(), 600); return Promise.resolve(); }
+  if (!imp) return apagarGuardado(CHAVE);
+  return guardar(CHAVE, {
+    fase: imp.fase, aviarioId: imp.aviarioId, atual: imp.atual, erro: imp.erro ?? null, proximoArquivo: imp.proximoArquivo,
+    arquivos: imp.arquivos.map((f, i) => ({ nome: f.name, tipo: f.type, dados: i >= imp.proximoArquivo ? f : null })),
+    itens: imp.itens.map(({ imagemURL, ...resto }) => resto),
+  });
+}
+
+/** Ao abrir o app: se havia uma importação guardada, volta para ela. Devolve true se voltou. */
+export async function restaurarImportacao(aplicativo) {
+  const g = await lerGuardado(CHAVE);
+  if (!g?.arquivos || !g?.itens) return false;
+  app = aplicativo;
+  imp = {
+    fase: g.fase, aviarioId: g.aviarioId, atual: g.atual, erro: g.erro, proximoArquivo: g.proximoArquivo ?? 0, cancelar: false, pausada: false,
+    arquivos: g.arquivos.map((a) => (a.dados ? new File([a.dados], a.nome, { type: a.tipo }) : { name: a.nome, type: a.tipo })),
+    itens: g.itens.map((x) => ({ ...x, imagemURL: x.imagem ? URL.createObjectURL(x.imagem) : undefined })),
+  };
+  if (imp.fase === 'lendo') lerTudo();
+  return true;
+}
+
+// Enquanto lê, pergunta antes de sair ou atualizar a página (o acerto que estava sendo lido seria lido de novo).
+window.addEventListener('beforeunload', (e) => { if (imp?.fase === 'lendo') { e.preventDefault(); e.returnValue = ''; } });
 
 /** Começa a importação com os arquivos escolhidos. */
 export function iniciarImportacao(arquivos, aplicativo) {
   app = aplicativo;
   const { aviarios, prefs } = app.estado;
   const lembrado = aviarios.some((a) => a.id === prefs.aviarioImportacao) ? prefs.aviarioImportacao : aviarios[0].id;
-  imp = { fase: aviarios.length > 1 ? 'aviario' : 'lendo', arquivos: [...arquivos], itens: [], atual: 0, aviarioId: lembrado, cancelar: false };
+  imp = { fase: aviarios.length > 1 ? 'aviario' : 'lendo', arquivos: [...arquivos], proximoArquivo: 0, itens: [], atual: 0, aviarioId: lembrado, cancelar: false, pausada: false };
+  guardarImportacao();
   if (imp.fase === 'lendo') lerTudo();
   app.irPara('lotes');
 }
 
-function redesenhar() { if (app) app.irPara('lotes'); }
+// Só redesenha se a aba Lotes estiver na tela (não puxa o produtor de volta se ele foi ver outra aba).
+function redesenhar() { if (app && app.aba === 'lotes') app.irPara('lotes'); }
 
 async function lerTudo() {
   const { lerArquivo } = await import('../leitor.js');
   const total = imp.arquivos.length;
-  for (let i = 0; i < total && !imp.cancelar; i++) {
+  for (let i = imp.proximoArquivo; i < total && !imp.cancelar; i++) {
     const arquivo = imp.arquivos[i];
     imp.lendo = { nome: arquivo.name, i, n: total, progresso: 0 };
     atualizarProgresso();
@@ -38,22 +85,26 @@ async function lerTudo() {
       imp.itens.push({ nome: arquivo.name, situacao: 'erro' });
     }
     imp.lendo.progresso = 1;
+    imp.proximoArquivo = i + 1;
+    await guardarImportacao();
     atualizarProgresso();
   }
+  if (!imp) return; // descartada enquanto lia
   // Confere na ordem do número do lote.
   imp.itens.sort((a, b) => (Number(a.rascunho?.numero) || 1e9) - (Number(b.rascunho?.numero) || 1e9));
   imp.atual = imp.itens.findIndex((x) => x.situacao === 'lido');
   imp.fase = imp.atual >= 0 ? 'conferindo' : 'fim';
-  redesenhar();
+  await guardarImportacao();
+  if (!imp.pausada) redesenhar();
 }
 
 /** Imagem: junta as duas leituras (o que discordar fica marcado). PDF com texto: uma leitura só, que já é exata. */
-function montarItem(nome, { texto, texto2, imagemURL }) {
+function montarItem(nome, { texto, texto2, imagem, imagemURL }) {
   const lido = texto2 ? juntarLeituras(lerAcerto(texto), lerAcerto(texto2)) : lerAcerto(texto);
-  if (!lido.ehAcerto) return { nome, imagemURL, situacao: 'naoEhAcerto' };
+  if (!lido.ehAcerto) return { nome, imagem, imagemURL, situacao: 'naoEhAcerto' };
   const rascunho = { ...rascunhoVazio(imp.aviarioId), ...lido.campos };
   const suspeitos = [...new Set([...conferirAcerto(lido.campos, lido.impressos), ...(lido.divergentes ?? [])])];
-  return { nome, imagemURL, rascunho, naoLidos: lido.naoLidos, suspeitos, situacao: 'lido' };
+  return { nome, imagem, imagemURL, rascunho, naoLidos: lido.naoLidos, suspeitos, situacao: 'lido' };
 }
 
 /** Atualiza só a barra e a lista (sem redesenhar a tela inteira a cada passo). */
@@ -76,14 +127,18 @@ function atualizarProgresso() {
 function proximo() {
   imp.atual = imp.itens.findIndex((x, k) => k > imp.atual && x.situacao === 'lido');
   if (imp.atual < 0) imp.fase = 'fim';
+  guardarImportacao();
   redesenhar();
 }
 
-function terminar() {
+function terminar(redesenharDepois = true) {
+  if (!imp) return;
+  imp.cancelar = true;
   imp.itens.forEach((x) => x.imagemURL && URL.revokeObjectURL(x.imagemURL));
   imp = null;
+  guardarImportacao();
   import('../leitor.js').then((m) => m.encerrarLeitor());
-  redesenhar();
+  if (redesenharDepois) redesenhar();
 }
 
 /** Desenha a tela da fase atual dentro da aba Lotes. */
@@ -105,13 +160,14 @@ function desenharAviario(container) {
       el('p', { class: 'dica' }, 'Dá para trocar o aviário de cada um na hora de conferir.'),
       escolha),
     el('div', { class: 'botoes' },
-      el('button', { type: 'button', onclick: () => { imp = null; redesenhar(); } }, 'Cancelar'),
+      el('button', { type: 'button', onclick: () => terminar() }, 'Cancelar'),
       el('button', {
         type: 'button', class: 'primario',
         onclick: () => {
           imp.aviarioId = escolha.value;
           app.alterar((s) => ({ ...s, prefs: { ...s.prefs, aviarioImportacao: escolha.value } }), false);
           imp.fase = 'lendo';
+          guardarImportacao();
           lerTudo();
           redesenhar();
         },
@@ -141,7 +197,7 @@ function desenharConferencia(container) {
   const posicao = lidos.indexOf(item) + 1;
   desenharFormulario(container, app, {
     rascunho: item.rascunho,
-    aoMudar: () => {},
+    aoMudar: () => guardarImportacao(false), // guarda o que foi corrigido (sem pesar a cada tecla)
     aoTerminar: () => { item.situacao = 'salvo'; proximo(); },
     importacao: {
       titulo: `Acerto ${posicao} de ${lidos.length}`,
@@ -150,7 +206,7 @@ function desenharConferencia(container) {
       naoLidos: item.naoLidos,
       suspeitos: item.suspeitos,
       aoPular: () => { item.situacao = 'pulado'; proximo(); },
-      aoParar: () => { imp.itens.forEach((x) => { if (x.situacao === 'lido') x.situacao = 'pulado'; }); imp.fase = 'fim'; redesenhar(); },
+      aoParar: () => { imp.itens.forEach((x) => { if (x.situacao === 'lido') x.situacao = 'pulado'; }); imp.fase = 'fim'; guardarImportacao(); redesenhar(); },
     },
   });
   window.scrollTo(0, 0);

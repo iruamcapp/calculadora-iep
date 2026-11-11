@@ -1,7 +1,10 @@
 // Aba Lotes: lista dos lotes lançados, aviso de lote faltando e lançamento/edição.
 import { el, campo, confirmar, dataBR, diaLocal, piscar, recolher } from './comum.js';
 import { desenharFormulario } from './formulario-lote.js';
-import { importacaoEmAndamento, iniciarImportacao, desenharImportacao } from './importacao.js';
+import {
+  importacaoEmAndamento, importacaoVisivel, iniciarImportacao, desenharImportacao, pausarImportacao, continuarImportacao,
+  resumoImportacao, descartarImportacao,
+} from './importacao.js';
 import { rascunhoVazio, loteParaRascunho, indicadores } from '../lancamento.js';
 import { listarLotes, excluirLote, marcarNaoExiste, proximoNumero } from '../estado.js';
 import { lotesFaltando } from '../estatisticas.js';
@@ -15,13 +18,37 @@ let recemSalvo = null; // id do lote que acabou de ser salvo, para destacar na l
 const reais = (n) => `R$ ${formatar(n, 2)}`;
 const reaisCurto = (n) => `R$ ${formatar(n, 0)}`;
 
+/** Em que tela da aba Lotes o produtor está (para o gesto de voltar do celular). */
+export function subtela() {
+  if (importacaoVisivel()) return 'importacao';
+  return formulario ? 'formulario' : 'lista';
+}
+
+const temDigitado = (r) => ['numero', 'dataAlojamento', 'dataCarregamento', 'pintos', 'entregues', 'pesoDigitos', 'racaoKg', 'valorRecebido'].some((k) => String(r[k] ?? '').trim());
+
+/**
+ * Leva a aba Lotes para a tela pedida pelo gesto de voltar/avançar. Devolve false se o produtor
+ * preferiu ficar (ex.: não quis descartar o lote que estava digitando).
+ */
+export function irParaSubtela(destino) {
+  if (destino === 'importacao') { continuarImportacao(); return true; }
+  if (importacaoVisivel()) pausarImportacao(); // a importação fica guardada; um aviso na lista deixa continuar
+  if (destino === 'formulario') return true;
+  if (formulario) {
+    if (formulario.loteId == null && !temDigitado(formulario.rascunho)) { formulario = null; return true; }
+    if (!confirmar(formulario.loteId ? 'Sair sem salvar as alterações?' : 'Sair e descartar o lote que você está lançando?')) return false;
+    formulario = null;
+  }
+  return true;
+}
+
 export function desenhar(container, app, opcoes = {}) {
   const { estado } = app;
   const umAviario = estado.aviarios.length === 1;
   const filtro = estado.aviarios.some((a) => a.id === estado.prefs.aviarioLotes) ? estado.prefs.aviarioLotes : 'todos';
   const nomeAviario = (id) => estado.aviarios.find((a) => a.id === id)?.nome ?? '—';
 
-  if (importacaoEmAndamento()) { desenharImportacao(container, app); return; }
+  if (importacaoVisivel()) { desenharImportacao(container, app); return; }
   if (opcoes.lancar) {
     const aviarioId = opcoes.aviarioId ?? (filtro !== 'todos' ? filtro : estado.aviarios[0].id);
     formulario = { rascunho: rascunhoVazio(aviarioId, opcoes.numero ?? proximoNumero(estado, aviarioId)), loteId: null };
@@ -63,6 +90,7 @@ export function desenhar(container, app, opcoes = {}) {
       el('button', { type: 'button', onclick: () => seletor.click() }, 'Importar acertos'),
       el('button', { type: 'button', class: 'primario', onclick: () => app.irPara('lotes', { lancar: true }) }, '+ Lançar lote')),
     seletor,
+    importacaoEmAndamento() ? avisoImportacao() : null,
     avisos.map(avisoFaltando),
     umAviario ? null : el('section', { class: 'card filtro' },
       campo('Aviário', el('select', {
@@ -83,6 +111,22 @@ export function desenhar(container, app, opcoes = {}) {
     const novo = container.querySelector(`[data-lote="${recemSalvo}"]`);
     recemSalvo = null;
     if (novo) { novo.scrollIntoView({ block: 'nearest' }); piscar(novo); }
+  }
+
+  /** Importação guardada (o produtor voltou ou fechou o app): continuar ou descartar. */
+  function avisoImportacao() {
+    const r = resumoImportacao();
+    const texto = r.fase === 'lendo' ? `Lendo os acertos: ${(r.lendo?.i ?? 0) + 1} de ${r.total}…`
+      : r.fase === 'conferindo' ? `Você tem ${r.faltam} ${r.faltam === 1 ? 'acerto' : 'acertos'} para conferir.`
+        : 'A importação de acertos terminou. Veja o resumo.';
+    return el('section', { class: 'card faltando importacao-guardada', role: 'status' },
+      el('p', {}, el('strong', {}, 'Importação de acertos. '), texto),
+      el('div', { class: 'botoes' },
+        el('button', { type: 'button', class: 'pequeno primario', onclick: () => { continuarImportacao(); app.irPara('lotes'); } }, 'Continuar'),
+        el('button', {
+          type: 'button', class: 'pequeno',
+          onclick: () => { if (confirmar('Descartar a importação? Os acertos que ainda não foram salvos se perdem; os já salvos continuam.')) descartarImportacao(); app.irPara('lotes'); },
+        }, 'Descartar')));
   }
 
   function avisoFaltando({ aviario, faltam }) {

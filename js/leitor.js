@@ -121,10 +121,10 @@ async function desenharPagina(pagina, escala) {
   return canvas;
 }
 
-const urlDoCanvas = (canvas) => new Promise((resolve) => canvas.toBlob((b) => resolve(URL.createObjectURL(b)), 'image/jpeg', 0.85));
+const blobDoCanvas = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
 
 /**
- * Lê um arquivo e devolve um item por acerto encontrado: [{ texto, imagemURL }].
+ * Lê um arquivo e devolve um item por acerto encontrado: [{ texto, texto2, imagem (Blob), imagemURL }].
  * Um PDF pode ter várias páginas; só entram as que parecem acerto ("Fechamento do lote").
  * `aoProgredir(0..1)` recebe o andamento da leitura deste arquivo.
  */
@@ -132,7 +132,7 @@ export async function lerArquivo(arquivo, aoProgredir = () => {}) {
   const ehPdf = arquivo.type === 'application/pdf' || /\.pdf$/i.test(arquivo.name);
   if (!ehPdf) {
     const [texto, texto2] = await lerImagem(arquivo, aoProgredir);
-    return [{ texto, texto2, imagemURL: URL.createObjectURL(arquivo) }];
+    return [{ texto, texto2, imagem: arquivo, imagemURL: URL.createObjectURL(arquivo) }];
   }
   const lib = await obterPdfjs();
   const doc = await lib.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;
@@ -145,7 +145,7 @@ export async function lerArquivo(arquivo, aoProgredir = () => {}) {
     const canvas = await desenharPagina(pagina, temTexto ? 1.5 : 2.5);
     let texto2 = null;
     if (!temTexto) [texto, texto2] = await lerImagem(canvas, (p) => aoProgredir((n - 1 + p) / doc.numPages));
-    if (temTexto || /fechamento do lote/i.test(texto) || doc.numPages === 1) achados.push({ texto, texto2, imagemURL: await urlDoCanvas(canvas) });
+    if (temTexto || /fechamento do lote/i.test(texto) || doc.numPages === 1) { const imagem = await blobDoCanvas(canvas); achados.push({ texto, texto2, imagem, imagemURL: URL.createObjectURL(imagem) }); }
     aoProgredir(n / doc.numPages);
   }
   await doc.destroy();
