@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1f6f43"/>
+  <text x="256" y="300" text-anchor="middle" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="150" font-weight="800" fill="#ffffff">IEP</text>
+  <rect x="136" y="340" width="240" height="18" rx="9" fill="#9be0b5"/>
+</svg>
