@@ -94,7 +94,7 @@ button {
 }
 button.primario { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 button.largo { width: 100%; }
-button.pequeno { min-height: 36px; padding: 6px 10px; font-size: .88rem; }
+button.pequeno { min-height: 44px; padding: 6px 10px; font-size: .88rem; }
 button.perigo { color: var(--erro); }
 .botoes { display: flex; gap: 10px; flex-wrap: wrap; }
 .botoes > button { flex: 1; }
@@ -215,7 +215,7 @@ button:active { transform: scale(0.97); }
 .avisos:empty { display: none; }
 .avisos li { color: var(--alerta); font-size: .9rem; padding: 6px 0 6px 22px; position: relative; }
 .avisos li::before { content: "!"; position: absolute; left: 4px; font-weight: 800; }
-details.mais summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 4px 0; }
+details.mais summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 11px 0; }
 details.mais[open] summary { margin-bottom: 12px; }
 details.mais .miolo { overflow: hidden; }
 textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); resize: vertical; }
@@ -317,7 +317,7 @@ table.anos .and { color: var(--muted); font-size: .75rem; display: block; font-w
     padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
     overflow-y: auto;
   }
-  .abas button { height: 72px; font-size: .72rem; padding: 6px 2px; }
+  .abas button { height: 72px; font-size: .75rem; padding: 6px 2px; }
   #aviso { bottom: 24px; left: calc(50% + var(--trilho) / 2); }
 
   .lotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }

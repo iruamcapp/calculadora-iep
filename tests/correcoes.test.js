@@ -170,3 +170,35 @@ test('lote em andamento estragado não esvazia a lista', () => {
   const s = storage({ [CHAVE]: JSON.stringify({ ...comLotes([lotesExemplo[0]]), aberto: { pintos: 'x' } }) });
   assert.equal(carregar(s).lotes.length, 1);
 });
+
+test('importar o mesmo backup duas vezes não duplica nada', () => {
+  const um = juntar(comLotes([]), comLotes(lotesExemplo));
+  const dois = juntar(um.estado, comLotes(lotesExemplo));
+  assert.deepEqual([um.novos, dois.novos, dois.iguais, dois.conflitos.length, dois.estado.lotes.length], [5, 0, 5, 0, 5]);
+});
+
+test('duas janelas: aplicar a mudança sobre o que está guardado não perde o lote da outra', () => {
+  const s = storage();
+  salvar(s, comLotes([]));
+  const janelaA = salvarLote(carregar(s), lotesExemplo[0]);
+  salvar(s, janelaA);
+  const janelaB = salvarLote(carregar(s), lotesExemplo[1]); // relê antes de salvar
+  salvar(s, janelaB);
+  assert.equal(carregar(s).lotes.length, 2);
+});
+
+test('muitos lotes (500): guardar, ler, juntar e resumir continuam rápidos', () => {
+  const muitos = Array.from({ length: 500 }, (_, i) => ({ ...lotesExemplo[0], id: `m${i}`, numero: i + 1 }));
+  const s = storage();
+  const inicio = performance.now();
+  salvar(s, comLotes(muitos));
+  const e = carregar(s);
+  resumo(e.lotes); ranking(e.lotes, 'iep'); juntar(e, comLotes(muitos));
+  assert.ok(performance.now() - inicio < 1000);
+});
+
+test('entradas estranhas não quebram a leitura de números', () => {
+  for (const t of ['', '.', ',', '..', '1.2.3', 'abc', 'R$', '-5', '1e9', '999999999999', null, undefined]) {
+    assert.doesNotThrow(() => { lerNumero(t); mascaraMilhar(t, 2); mascaraMilhar(t, 0); }, String(t));
+  }
+});
