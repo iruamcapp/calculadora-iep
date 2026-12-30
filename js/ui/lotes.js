@@ -15,6 +15,8 @@ import { compararComMedia } from '../classificacao.js';
 import { formatar } from '../numeros.js';
 
 // Ficam fora da função para não se perderem ao redesenhar ou trocar de aba.
+import { hojeISO } from './hoje.js';
+
 let formulario = null; // { rascunho, loteId } enquanto o formulário está aberto
 let recemSalvo = null; // id do lote que acabou de ser salvo, para destacar na lista
 
@@ -91,7 +93,8 @@ export function desenhar(container, app, opcoes = {}) {
       lancar: () => {
         const { aberto } = app.estado;
         const r = rascunhoVazio(aberto.aviarioId, proximoNumero(app.estado, aberto.aviarioId));
-        abrirFormulario({ ...r, dataAlojamento: aberto.dataAlojamento, pintos: formatar(aberto.pintos, 0), linhagem: aberto.linhagem ?? '', sexo: aberto.sexo ?? '' }, null, { fechaAberto: true });
+        const dataCarregamento = aberto.carregadoEm ? hojeISO(new Date(aberto.carregadoEm)) : r.dataCarregamento;
+        abrirFormulario({ ...r, dataCarregamento, dataAlojamento: aberto.dataAlojamento, pintos: formatar(aberto.pintos, 0), linhagem: aberto.linhagem ?? '', sexo: aberto.sexo ?? '' }, null, { fechaAberto: true });
       },
     });
     container.append(seletor);

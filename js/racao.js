@@ -3,6 +3,7 @@
 // Todas as funções devolvem um objeto novo, sem alterar o recebido.
 import { MODELOS, volume, capacidade } from './silo.js';
 import { consumoDoDia, curva } from './tabelas.js';
+import { linhaDoDia, trechosDeLuz, emMinutos } from './luz.js';
 
 export const TIPOS = { PRE: 'Pré-inicial', FR1: 'FR1', FR2: 'FR2', FR3: 'FR3' };
 export const DENSIDADE_BASE = 700;
@@ -79,14 +80,29 @@ export function consumoDiaKg(ctx, dia) {
   return (vivasEm(aberto, dataLocal(dia)) * consumoDoDia(aberto.linhagem, aberto.sexo, idade) * fator) / 1000;
 }
 
-/** Percorre o tempo dia a dia: chama `passo(kgDoPedaco, inicio, fim)`; para quando ele devolver true. */
+/**
+ * Percorre o tempo pelos pedaços com luz (no escuro as aves não comem e o silo não desce): chama
+ * `passo(kg, inicio, fim)`; para quando ele devolver true. O consumo do dia inteiro não muda com o
+ * programa de luz, só se concentra nas horas claras. Depois do carregamento das aves não há consumo.
+ */
 function percorrer(ctx, de, ate, passo) {
+  const aberto = ctx?.aberto;
+  const carga = aberto?.carregadoEm ? new Date(aberto.carregadoEm) : null;
+  const limite = carga && carga < ate ? carga : ate;
   let ini = de;
-  while (ini < ate) {
+  while (ini < limite) {
     const virada = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + 1);
-    const fim = virada < ate ? virada : ate;
-    const kg = consumoDiaKg(ctx, ini) * ((fim - ini) / 86400000);
-    if (passo(kg, ini, fim)) return;
+    const fim = virada < limite ? virada : limite;
+    const noDia = consumoDiaKg(ctx, ini);
+    const dia = aberto ? diasDeCalendario(meiaNoite(aberto.dataAlojamento), ini) + 1 : 0;
+    const trechos = trechosDeLuz(linhaDoDia(aberto?.luz, dia));
+    const aceso = trechos.reduce((t, [a, b]) => t + b - a, 0) * 60000;
+    const hora = (min) => new Date(ini.getFullYear(), ini.getMonth(), ini.getDate(), 0, min);
+    for (const [a, b] of trechos) {
+      const s = ini > hora(a) ? ini : hora(a);
+      const f = fim < hora(b) ? fim : hora(b);
+      if (s < f && passo(noDia * ((f - s) / aceso), s, f)) return;
+    }
     ini = fim;
   }
 }
@@ -144,12 +160,40 @@ export function abrirSilo(s, id, ctx, agora) {
   return carimbar({ ...novo, aberto: id, desfazer: null }, agora);
 }
 
-/** O lote acabou em `ate` (carregamento): conta o consumo até lá; depois disso os silos ficam parados. */
-export function fecharConsumo(s, ctx, ate, agora) {
-  const novo = consolidar(s, ctx, ate < agora ? ate : agora);
+/**
+ * O lote acabou em `ate` (carregamento; a hora marcada em "Aves carregadas" vale mais): conta o consumo até lá.
+ * Depois disso os silos ficam parados. `soltar` tira a marca de "estão comendo", para a sobra esperar o próximo lote.
+ */
+export function fecharConsumo(s, ctx, ate, agora, { soltar = true } = {}) {
+  const carga = ctx?.aberto?.carregadoEm;
+  const fim = carga ? new Date(carga) : ate;
+  const novo = consolidar(s, ctx, fim < agora ? fim : agora);
   const silo = acharSilo(novo, novo.aberto);
-  const parado = silo?.quando ? trocar(novo, silo.id, { quando: agora.toISOString() }) : novo;
-  return carimbar({ ...parado, desfazer: null }, agora);
+  const parado = silo?.quando && new Date(silo.quando) < agora ? trocar(novo, silo.id, { quando: agora.toISOString() }) : novo;
+  return carimbar({ ...parado, ...(soltar && { aberto: null }), desfazer: null }, agora);
+}
+
+/**
+ * Aves carregadas marcadas com hora já passada: se a conta já tinha descontado ração depois dela, devolve.
+ * Só devolve o que foi de fato descontado: nada antes da última leitura (vale o que ele viu) e nada depois
+ * de uma marca anterior (`marcaAntiga`, quando ele muda a hora). `ctx` sem a marca de carregamento.
+ */
+export function devolverDepoisDaCarga(s, ctx, carga, agora, marcaAntiga = null) {
+  const silo = acharSilo(s, s.aberto);
+  if (!silo?.quando || silo.real || !(silo.m3 > 0)) return s;
+  const contado = new Date(silo.quando);
+  const ate = marcaAntiga && marcaAntiga < contado ? marcaAntiga : contado;
+  const de = silo.lidoEm && new Date(silo.lidoEm) > carga ? new Date(silo.lidoEm) : carga;
+  if (!(de < ate)) return s;
+  const kg = consumoEntre(ctx, de, ate) * s.ajuste;
+  return carimbar({
+    ...trocar(s, silo.id, {
+      m3: Math.min(capacidade(MODELOS[silo.modelo]), silo.m3 + kg / s.densidade[silo.tipo]),
+      quando: de.toISOString(),
+      ref: silo.ref ? { ...silo.ref, previsto: Math.max(0, silo.ref.previsto - kg / s.ajuste) } : null,
+    }),
+    desfazer: null,
+  }, agora);
 }
 
 export const mudarTipo = (s, id, tipo, agora) => carimbar({ ...trocar(s, id, { tipo }), desfazer: null }, agora);
@@ -266,10 +310,11 @@ export function prever(s, ctx, agora) {
   const atual = estimar(s, ctx, agora);
   const total = totalKg(atual);
   const fimTotal = total > 0 ? acabaEm(ctx, atual.ajuste, total, agora) : null;
-  const resultado = { silos: atual, totalKg: total, diasTotal: fimTotal ? (fimTotal - agora) / 86400000 : total > 0 ? null : 0, aberto: null };
+  const parado = Boolean(ctx?.aberto?.carregadoEm);
+  const resultado = { silos: atual, totalKg: total, diasTotal: fimTotal ? (fimTotal - agora) / 86400000 : total > 0 ? null : 0, aberto: null, parado };
   const silo = acharSilo(atual, atual.aberto);
   const guardado = acharSilo(s, s.aberto);
-  if (!silo?.quando) return resultado;
+  if (!silo?.quando || parado) return resultado;
   if (kgDo(atual, silo) < 1) {
     const secou = acabaEm(ctx, s.ajuste, kgDo(s, guardado), new Date(guardado.quando));
     resultado.aberto = { silo, secou: secou ?? agora };
@@ -278,8 +323,9 @@ export function prever(s, ctx, agora) {
   const fim = acabaEm(ctx, atual.ajuste, kgDo(atual, silo), agora);
   if (!fim) return resultado;
   const margem = atual.leituras >= 2 ? 0.1 : 0.18;
-  const falta = fim - agora;
-  resultado.aberto = { silo, inicio: new Date(agora.getTime() + falta * (1 - margem)), fim: new Date(agora.getTime() + falta * (1 + margem)) };
+  // A folga é em kg (e não em horas), para a faixa também pular o escuro.
+  const em = (parte) => acabaEm(ctx, atual.ajuste, kgDo(atual, silo) * parte, agora);
+  resultado.aberto = { silo, inicio: em(1 - margem), fim: em(1 + margem) ?? fim };
   return resultado;
 }
 
@@ -296,6 +342,32 @@ export function textoFaixa(agora, inicio, fim) {
   if (dias <= 0) return 'seca entre hoje e amanhã';
   if (dias === 1) return `seca amanhã ${periodo(inicio)}`;
   return `seca em ${dias} dias (${SEMANA[inicio.getDay()]} ${periodo(inicio)})`;
+}
+
+export const SONO_PADRAO = { inicio: '00:00', fim: '06:00' };
+const ANTES_DE_DEITAR = 22 * 60;
+
+/**
+ * Hora do lembrete: o começo da faixa. Se a faixa (início a `fim`) cair no horário de dormir, não passa
+ * das 22 h antes de deitar (ou da hora de deitar, se for antes das 22 h). Nunca devolve hora que já passou.
+ */
+export function horaDoLembrete(inicio, sono = SONO_PADRAO, agora = null, fim = inicio) {
+  const deita = emMinutos(sono.inicio), acorda = emMinutos(sono.fim);
+  const dura = deita === null || acorda === null ? 0 : (acorda - deita + 1440) % 1440;
+  const dormindo = (m) => (m - deita + 1440) % 1440 < dura;
+  if (!dura) return inicio;
+  const em = (base, maisDias, min) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + maisDias, 0, min);
+  const jaDormindo = dormindo(inicio.getHours() * 60 + inicio.getMinutes());
+  // Começo do sono em que a faixa cai: o que já começou, ou o próximo.
+  let deitou = em(inicio, 0, deita);
+  if (jaDormindo && deitou > inicio) deitou = em(inicio, -1, deita);
+  if (!jaDormindo && deitou < inicio) deitou = em(inicio, 1, deita);
+  if (!jaDormindo && !(fim > deitou)) return inicio;
+  let aviso = em(deitou, 0, ANTES_DE_DEITAR);
+  if (aviso > deitou) aviso = em(deitou, -1, ANTES_DE_DEITAR);
+  if (dormindo(ANTES_DE_DEITAR)) aviso = deitou;
+  if (!jaDormindo && inicio < aviso) return inicio;
+  return agora && aviso < agora ? new Date(agora.getTime() + 10 * 60000) : aviso;
 }
 
 /** Google Agenda já preenchido (sem login no app: ele só salva lá). Horário local do celular. */

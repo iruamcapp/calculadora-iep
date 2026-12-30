@@ -3,6 +3,7 @@
 import { lerNumero } from './numeros.js';
 import { LIMITES_PADRAO, validarLimites } from './classificacao.js';
 import { ehSilosValido } from './racao.js';
+import { ehLuzValida, emMinutos } from './luz.js';
 
 // A chave continua a mesma da versão 1, para achar e migrar os dados antigos do celular.
 export const CHAVE = 'iep-app-v1';
@@ -53,7 +54,25 @@ export function ehEstadoValido(obj) {
     && ehObjeto(obj.prefs) && ['aviarioLotes', 'aviarioEstat', 'anoEstat'].every((k) => ehTexto(obj.prefs[k]))
     && (obj.defeituosos === undefined || Array.isArray(obj.defeituosos))
     && (obj.aberto === undefined || obj.aberto === null || ehAbertoValido(obj.aberto))
-    && (obj.silos === undefined || ehSilosValido(obj.silos));
+    && (obj.silos === undefined || ehSilosValido(obj.silos))
+    && (obj.luz === undefined || ehLuzValida(obj.luz))
+    && (obj.sono === undefined || ehSonoValido(obj.sono));
+}
+
+const ehSonoValido = (s) => ehObjeto(s) && emMinutos(s.inicio) !== null && emMinutos(s.fim) !== null;
+
+/** Programa de luz, horário de sono ou marca de carregamento estragados são descartados sem levar o resto. */
+function limparExtras(obj) {
+  const limpo = { ...obj };
+  if (limpo.luz !== undefined && !ehLuzValida(limpo.luz)) delete limpo.luz;
+  if (limpo.sono !== undefined && !ehSonoValido(limpo.sono)) delete limpo.sono;
+  if (ehObjeto(limpo.aberto)) {
+    const aberto = { ...limpo.aberto };
+    if (aberto.luz !== undefined && !ehLuzValida(aberto.luz)) delete aberto.luz;
+    if (aberto.carregadoEm !== undefined && Number.isNaN(Date.parse(aberto.carregadoEm))) delete aberto.carregadoEm;
+    limpo.aberto = aberto;
+  }
+  return limpo;
 }
 
 const ehAbertoValido = (a) => ehObjeto(a) && ehTexto(a.aviarioId) && ehTexto(a.dataAlojamento)
@@ -65,6 +84,7 @@ const ehAbertoValido = (a) => ehObjeto(a) && ehTexto(a.aviarioId) && ehTexto(a.d
 /** Separa os lotes com defeito (guardados à parte, sem apagar) para os outros continuarem aparecendo. */
 export function separarDefeituosos(obj) {
   if (!ehObjeto(obj) || !Array.isArray(obj.lotes)) return obj;
+  obj = limparExtras(obj);
   // Lote em andamento estragado também vai para o lado, sem levar a lista junto.
   if (obj.aberto && !ehAbertoValido(obj.aberto)) obj = { ...obj, aberto: null, abertoComDefeito: obj.aberto };
   if (obj.silos !== undefined && !ehSilosValido(obj.silos)) {
@@ -171,8 +191,8 @@ export function excluirAviario(estado, id) {
   const restantes = estado.aviarios.filter((a) => a.id !== id);
   // Ao excluir o último aviário: recomeça com "Aviário 1", mantendo os limites escolhidos.
   if (restantes.length === 0) {
-    const { defeituosos, ultimoBackup, silos } = estado;
-    return { ...estadoInicial(), limites: estado.limites, ...(defeituosos && { defeituosos }), ...(ultimoBackup && { ultimoBackup }), ...(silos && { silos }) };
+    const { defeituosos, ultimoBackup, silos, luz, sono } = estado;
+    return { ...estadoInicial(), limites: estado.limites, ...(defeituosos && { defeituosos }), ...(ultimoBackup && { ultimoBackup }), ...(silos && { silos }), ...(luz && { luz }), ...(sono && { sono }) };
   }
   const { [id]: _removido, ...naoExistem } = estado.naoExistem;
   const semEle = (v) => (v === id ? 'todos' : v);

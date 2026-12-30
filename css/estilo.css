@@ -492,3 +492,11 @@ a.botao { display: inline-flex; align-items: center; justify-content: center; mi
   .abas button { height: 60px; }
   .palco-silo svg { height: 68vh; }
 }
+
+/* ---------- Programa de luz, carregamento e sono ---------- */
+.duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+.duas input { min-width: 0; }
+.linha-luz .escuro { font-weight: 700; margin: 0 0 8px; }
+.linha-luz input:disabled { opacity: .5; }
+#cg-quando + .erro, .carregado p { margin: 0 0 10px; }
+.carregado { border-left: 4px solid var(--accent); }

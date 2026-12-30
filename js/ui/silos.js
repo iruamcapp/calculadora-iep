@@ -3,7 +3,7 @@ import { el, campo, confirmar, dataBR, diaLocal, formatarEnquantoDigita } from '
 import { miniSilo, editorNivel } from './desenho-silo.js';
 import * as R from '../racao.js';
 import { MODELOS, alturaPara, volume, capacidade, descreverAltura } from '../silo.js';
-import { registrarEntrega, apagarEntrega } from '../andamento.js';
+import { registrarEntrega, apagarEntrega, ehDoProximo } from '../andamento.js';
 import { lerValor } from '../lancamento.js';
 import { formatar } from '../numeros.js';
 import { novoId } from '../estado.js';
@@ -25,7 +25,7 @@ export function irParaSubtela(destino) {
 const concluir = (app) => { irParaSubtela('lista'); app.voltar('silos'); };
 
 export const contexto = (estado) => ({ aberto: estado.aberto, fator: R.fatorDosLotes(estado.lotes) });
-export const previsao = (estado, agora = new Date()) => R.prever(R.silosDe(estado), contexto(estado), agora);
+export const previsao = (estado, agora = new Date()) => ({ ...R.prever(R.silosDe(estado), contexto(estado), agora), sono: estado.sono });
 
 export const toneladas = (kg) => `${formatar(kg / 1000, 1)} t`;
 const nomeSilo = (x) => `${x.nome} (${x.modelo} pés)`;
@@ -42,9 +42,12 @@ export function linhaPrevisao(p, agora = new Date()) {
     return el('p', { class: 'aviso-silo', role: 'status' }, el('strong', {}, `${a.silo.nome} deve ter secado.`), ' Confira e marque de qual estão comendo agora.');
   }
   const urgente = a.inicio - agora < 2 * 86400000;
+  const lembrete = R.horaDoLembrete(a.inicio, p.sono, agora, a.fim);
+  const quando = `${diaLocal(lembrete.toISOString()).slice(0, 5)} às ${String(lembrete.getHours()).padStart(2, '0')}:${String(lembrete.getMinutes()).padStart(2, '0')}`;
   return el('div', { class: `seca${urgente ? ' urgente' : ''}` },
-    el('p', {}, el('strong', {}, `${a.silo.nome} ${R.textoFaixa(agora, a.inicio, a.fim)}`), el('span', {}, 'estimado')),
-    el('a', { class: 'botao', href: R.linkAgenda(a.silo.nome, a.inicio), target: '_blank', rel: 'noopener' }, 'Pôr na agenda'));
+    el('p', {}, el('strong', {}, `${a.silo.nome} ${R.textoFaixa(agora, a.inicio, a.fim)}`),
+      el('span', {}, `estimado. Lembrete: ${quando}`)),
+    el('a', { class: 'botao', href: R.linkAgenda(a.silo.nome, lembrete), target: '_blank', rel: 'noopener' }, 'Pôr na agenda'));
 }
 
 export function desenhar(container, app, opcoes = {}) {
@@ -79,7 +82,7 @@ function desenharSituacao(container, app) {
   const lidos = s.lista.some((x) => x.quando);
 
   const cartao = (x) => {
-    const estaAberto = s.aberto === x.id;
+    const estaAberto = !p.parado && s.aberto === x.id;
     const [h1, h2] = alturas(x);
     return el('section', { class: `card silo${estaAberto ? ' aberto' : ''}` },
       miniSilo(x.modelo, h1, h2, !x.real),
@@ -94,7 +97,7 @@ function desenharSituacao(container, app) {
           Object.entries(R.TIPOS).map(([v, r]) => el('option', { value: v, selected: v === x.tipo }, r))),
         estaAberto
           ? el('p', { class: 'marca-aberto' }, '● Estão comendo deste')
-          : el('button', { type: 'button', class: 'pequeno', onclick: () => gravar(app, (g, ctx) => R.abrirSilo(g, x.id, ctx, new Date())) }, 'Abrir este')));
+          : p.parado ? null : el('button', { type: 'button', class: 'pequeno', onclick: () => gravar(app, (g, ctx) => R.abrirSilo(g, x.id, ctx, new Date())) }, 'Abrir este')));
   };
 
   container.replaceChildren(...[
@@ -103,7 +106,8 @@ function desenharSituacao(container, app) {
       p.diasTotal ? el('span', {}, p.diasTotal < 1 ? 'dura menos de 1 dia' : `dura ${Math.floor(p.diasTotal)} ${Math.floor(p.diasTotal) === 1 ? 'dia' : 'dias'}`) : null)
       : el('p', { class: 'dica' }, 'Comece lendo o nível dos três silos.'),
     linhaPrevisao(p, agora),
-    lidos && app.estado.aberto && !s.aberto ? el('p', { class: 'aviso-silo' }, 'Toque em "Abrir este" no silo de onde estão comendo.') : null,
+    p.parado ? el('p', { class: 'aviso-silo' }, 'Aves carregadas: os silos estão parados. O que sobrou fica para o próximo lote.') : null,
+    lidos && app.estado.aberto && !p.parado && !s.aberto ? el('p', { class: 'aviso-silo' }, 'Toque em "Abrir este" no silo de onde estão comendo.') : null,
     cartaoDensidade(app, s),
     el('div', { class: 'botoes acoes-silo' },
       el('button', { type: 'button', class: 'primario', onclick: abrir(app, 'ler') }, 'Ler silos'),
@@ -250,12 +254,15 @@ function desenharChegada(container, app) {
     const agora = new Date();
     const registro = { id: novoId(), data: entrega.data, kg: itens.reduce((t, i) => t + i.kg, 0), itens: itens.map((i) => ({ silo: i.siloId, tipo: i.tipo, kg: i.kg })) };
     let excesso = [];
+    let doProximo = false;
     app.alterar((e) => {
       const r = R.chegouRacao(R.silosDe(e), { itens, niveis }, contexto(e), agora);
       excesso = r.excesso;
-      return registrarEntrega({ ...e, silos: { ...r.silos, ultimaEntrega: registro.id } }, registro);
+      const novo = registrarEntrega({ ...e, silos: { ...r.silos, ultimaEntrega: registro.id } }, registro);
+      doProximo = Boolean(novo.aberto && ehDoProximo(novo.aberto, registro));
+      return novo;
     }, false);
-    app.avisar('Ração registrada.');
+    app.avisar(doProximo ? 'Ração registrada para o próximo lote.' : 'Ração registrada.');
     if (excesso.length) window.alert(`Pela conta, a ração não caberia no ${excesso.join(' e no ')}. Leia os silos para acertar.`);
     concluir(app);
   }

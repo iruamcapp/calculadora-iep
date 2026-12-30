@@ -1,13 +1,19 @@
 // Aba Configurações: aviários e cópia de segurança.
-import { el, confirmar, dataBR } from './comum.js';
+import { el, campo, confirmar, dataBR } from './comum.js';
 import { adicionarAviario, renomearAviario, excluirAviario } from '../estado.js';
 import { lerBackup, juntar, resolverConflitos, diferencas } from '../backup.js';
 import { mandarCopia, salvarArquivo } from './copia.js';
+import { editorLuz } from './luz.js';
+import { copiarPrograma } from '../luz.js';
+import { SONO_PADRAO } from '../racao.js';
+
+let rascunhoLuz = null; // modelo de luz sendo editado, ainda não salvo
+let baseLuz = null; // modelo gravado quando o rascunho começou
 
 export function desenhar(container, app) {
   container.replaceChildren(
     el('h1', {}, 'Ajustes'),
-    el('div', { class: 'painel' }, secaoAviarios(app), secaoBackup(app)),
+    el('div', { class: 'painel' }, secaoAviarios(app), secaoLuz(app), secaoSono(app), secaoBackup(app)),
   );
 }
 
@@ -58,6 +64,41 @@ function secaoAviarios(app) {
     el('label', { for: 'c-novo-aviario' }, 'Adicionar aviário'),
     el('div', { class: 'linha-add' }, novo, el('button', { type: 'button', class: 'primario', onclick: adicionar }, 'Adicionar')),
     erro);
+}
+
+function secaoLuz(app) {
+  const secao = el('section', { class: 'card' });
+  // Se o modelo gravado mudou por fora (backup trazido, outra janela), o rascunho velho não vale mais.
+  const gravado = JSON.stringify(app.estado.luz ?? []);
+  if (gravado !== baseLuz) { rascunhoLuz = null; baseLuz = gravado; }
+  const redesenhar = () => {
+    rascunhoLuz ??= copiarPrograma(app.estado.luz);
+    secao.replaceChildren(el('h2', {}, 'Programa de luz (modelo)'),
+      el('p', { class: 'dica' }, 'Todo lote novo começa com uma cópia deste. Dia 1 é o dia do alojamento.'),
+      editorLuz(rascunhoLuz, app.estado.luz, redesenhar, (linhas) => {
+        rascunhoLuz = null;
+        app.alterar((e) => ({ ...e, luz: linhas }));
+        app.avisar('Modelo de luz salvo.');
+      }));
+  };
+  redesenhar();
+  return secao;
+}
+
+function secaoSono(app) {
+  const sono = app.estado.sono ?? SONO_PADRAO;
+  const hora = (chave, id) => el('input', {
+    type: 'time', id, value: sono[chave],
+    onchange: (e) => {
+      if (!e.target.value) return;
+      app.alterar((s) => ({ ...s, sono: { ...(s.sono ?? SONO_PADRAO), [chave]: e.target.value } }), false);
+      app.avisar('Horário de dormir salvo.');
+    },
+  });
+  return el('section', { class: 'card' },
+    el('h2', {}, 'Horário de dormir'),
+    el('p', { class: 'dica' }, 'Se o silo for secar nesse horário, o lembrete da agenda vai para as 22 h, antes de deitar.'),
+    el('div', { class: 'duas' }, campo('Durmo às', hora('inicio', 'c-sono-inicio')), campo('Acordo às', hora('fim', 'c-sono-fim'))));
 }
 
 function secaoBackup(app) {

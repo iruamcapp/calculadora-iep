@@ -61,7 +61,12 @@ export function juntar(atual, doArquivo) {
   const lidos = (s) => Boolean(s?.lista.some((x) => x.quando));
   // Celular novo (silos nunca lidos) sempre recebe os do arquivo.
   const maisNovo = doArquivo.silos && (!lidos(atual.silos) && lidos(doArquivo.silos) || !atual.silos || String(doArquivo.silos.atualizado ?? '') > String(atual.silos.atualizado ?? ''));
-  return { estado: { ...atual, aviarios, lotes, naoExistem, aberto, ...(maisNovo && { silos: doArquivo.silos }) }, conflitos, novos, iguais };
+  // Modelo de luz e horário de dormir: o do celular vale; o do arquivo só entra se o celular não tem.
+  const ajustes = {
+    ...(doArquivo.luz?.length && !atual.luz?.length && { luz: doArquivo.luz }),
+    ...(doArquivo.sono && !atual.sono && { sono: doArquivo.sono }),
+  };
+  return { estado: { ...atual, aviarios, lotes, naoExistem, aberto, ...ajustes, ...(maisNovo && { silos: doArquivo.silos }) }, conflitos, novos, iguais };
 }
 
 /**

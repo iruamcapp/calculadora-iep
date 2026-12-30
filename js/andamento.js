@@ -13,6 +13,20 @@ export const iniciarLote = (estado, dados) => ({
   aberto: { ...estado.aberto, ...dados, mortes: estado.aberto?.mortes ?? {} },
 });
 
+const dataDoInstante = (iso) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** `quandoISO` null desmarca. */
+export function marcarCarregamento(estado, quandoISO) {
+  if (!estado.aberto) return estado;
+  const { carregadoEm, ...aberto } = estado.aberto;
+  return { ...estado, aberto: quandoISO ? { ...aberto, carregadoEm: quandoISO } : aberto };
+}
+
+export const mudarLuz = (estado, luz) => (estado.aberto ? { ...estado, aberto: { ...estado.aberto, luz } } : estado);
+
 export const encerrarAberto = (estado) => ({ ...estado, aberto: null });
 
 /** `valores`: { data: texto }. Texto vazio volta o dia para pendente. */
@@ -42,6 +56,9 @@ export const registrarEntrega = (estado, entrega) => (estado.aberto
   ? { ...estado, aberto: { ...estado.aberto, entregas: [...(estado.aberto.entregas ?? []), entrega] } }
   : estado);
 
+/** Ração com data depois do dia do carregamento é do próximo lote. Calculado na hora, acompanha a marca. */
+export const ehDoProximo = (aberto, entrega) => Boolean(aberto.carregadoEm) && entrega.data > dataDoInstante(aberto.carregadoEm);
+
 export const apagarEntrega = (estado, id) => (estado.aberto
   ? { ...estado, aberto: { ...estado.aberto, entregas: (estado.aberto.entregas ?? []).filter((e) => e.id !== id) } }
   : estado);
@@ -54,7 +71,9 @@ const somarDias = (iso, n) => {
 export const totalMortes = (aberto) => Object.values(aberto.mortes).reduce((a, b) => a + b, aberto.mortesAntes ?? 0);
 
 export function situacaoAberto(aberto, hojeISO) {
-  const passados = diasEntre(aberto.dataAlojamento, hojeISO);
+  // Depois de carregadas, o lote para de contar dias.
+  const carga = aberto.carregadoEm ? dataDoInstante(aberto.carregadoEm) : null;
+  const passados = diasEntre(aberto.dataAlojamento, carga && carga < hojeISO ? carga : hojeISO);
   const dia = Number.isFinite(passados) ? Math.max(0, passados + 1) : 0;
   const dias = Array.from({ length: Math.min(dia, MAX_DIAS) }, (_, i) => {
     const data = somarDias(aberto.dataAlojamento, i);
@@ -95,7 +114,8 @@ export function pesoHoje(aberto, idade) {
   return (u.g * em(idade)) / em(u.semana);
 }
 
-export const entreguesKg = (aberto) => (aberto.racaoAntes ?? 0) + (aberto.entregas ?? []).reduce((t, e) => t + e.kg, 0);
+const somaKg = (entregas) => entregas.reduce((t, e) => t + e.kg, 0);
+export const entreguesKg = (aberto) => (aberto.racaoAntes ?? 0) + somaKg((aberto.entregas ?? []).filter((e) => !ehDoProximo(aberto, e)));
 
 /**
  * Conversão e IEP estimados. Só a partir do dia 21, com peso anotado e os silos lidos.
@@ -111,7 +131,8 @@ export function estimativas(aberto, hojeISO, sobraKg) {
   if (!g) return falta('Anote um peso para ver a conversão');
   // Peso velho demais levado até hoje erra muito: pede pesagem nova.
   if (u.semana < 14 || (u.semana < 35 && s.idade - u.semana > 10)) return falta('Anote um peso mais novo para ver a conversão');
-  const consumo = entreguesKg(aberto) + (aberto.sobraInicial ?? 0) - sobraKg;
+  const doProximo = somaKg((aberto.entregas ?? []).filter((e) => ehDoProximo(aberto, e)));
+  const consumo = entreguesKg(aberto) + (aberto.sobraInicial ?? 0) - Math.max(0, sobraKg - doProximo);
   if (!(consumo > 0) || !s.vivas) return falta('Confira a ração entregue e os silos');
   const ca = consumo / ((g / 1000) * s.vivas);
   if (ca < 0.8 || ca > 2.5) return falta('A conta deu um número estranho: confira as notas e os silos');
@@ -128,7 +149,7 @@ export const fechaOAberto = (aberto, r) => Boolean(aberto) && r.aviarioId === ab
 export const anotacoesDoLote = (aberto) => ({
   mortes: totalMortes(aberto),
   porDia: aberto.mortes,
-  ...Object.fromEntries(['mortesAntes', 'antesAte', 'pesagens', 'entregas', 'racaoAntes', 'sobraInicial']
+  ...Object.fromEntries(['mortesAntes', 'antesAte', 'pesagens', 'entregas', 'racaoAntes', 'sobraInicial', 'luz', 'carregadoEm']
     .filter((k) => aberto[k] != null).map((k) => [k, aberto[k]])),
 });
 

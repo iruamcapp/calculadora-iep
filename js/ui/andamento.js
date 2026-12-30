@@ -5,13 +5,20 @@ import * as R from '../racao.js';
 import { pesoIdeal, FONTES } from '../tabelas.js';
 import { lerValor, diasEntre } from '../lancamento.js';
 import { formatar, mascaraPeso } from '../numeros.js';
-import { previsao, contexto, linhaPrevisao } from './silos.js';
+import { previsao, contexto, linhaPrevisao, toneladas } from './silos.js';
 import { hojeISO } from './hoje.js';
+import { editorLuz, resumoDeHoje } from './luz.js';
+import { copiarPrograma } from '../luz.js';
 
-let tela = null; // 'lote' | 'iniciar' | 'mortes' | 'peso' | 'finalizar'
+let tela = null; // 'lote' | 'iniciar' | 'mortes' | 'peso' | 'finalizar' | 'luz' | 'carregar'
+let rascunhoLuz = null; // programa de luz do lote sendo editado, ainda não salvo
 export const telaAndamento = () => tela;
-export const fecharTelaAndamento = () => { tela = null; };
-export const abrirTelaAndamento = (qual) => { tela = qual; };
+export const fecharTelaAndamento = () => { tela = null; rascunhoLuz = null; };
+export const abrirTelaAndamento = (qual) => { tela = qual; if (qual !== 'luz') rascunhoLuz = null; };
+
+/** "2026-10-01T22:30" no horário do celular (formato do campo de data e hora). */
+const dataHoraCampo = (d) => `${hojeISO(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const dataHoraBR = (iso) => { const d = new Date(iso); return `${dataBR(hojeISO(d))} às ${dataHoraCampo(d).slice(11)}`; };
 
 export const LINHAGENS = [['', '—'], ['COBB', 'Cobb'], ['ROSS', 'Ross'], ['HUBBARD', 'Hubbard'], ['OUTRA', 'Outra']];
 export const SEXOS = [['', '—'], ['MACHO', 'Macho'], ['FEMEA', 'Fêmea'], ['MISTO', 'Misto']];
@@ -27,11 +34,15 @@ function numerosGrandes(app, s, p) {
   const d = p.diasTotal;
   const lidos = R.todosLidos(p.silos);
   const dura = !lidos ? '—' : d == null ? '90+' : d < 1 ? '<1' : String(Math.floor(d));
+  // Aves carregadas: em vez de "quantos dias dura", mostra o que sobrou.
+  const terceiro = p.parado && lidos
+    ? el('div', {}, el('strong', {}, toneladas(p.totalKg)), el('span', {}, 'sobrou nos silos'))
+    : el('div', { class: lidos && d != null && d < 2 ? 'alerta' : '' }, el('strong', {}, dura),
+      el('span', {}, !lidos ? 'leia os silos' : dura === '1' ? 'dia de ração' : 'dias de ração'));
   return el('div', { class: 'grandes' },
     el('div', {}, el('strong', {}, String(s.dia)), el('span', {}, 'dia do lote')),
     el('div', {}, el('strong', {}, formatar(s.vivas, 0)), el('span', {}, 'aves vivas')),
-    el('div', { class: lidos && d != null && d < 2 ? 'alerta' : '' }, el('strong', {}, dura),
-      el('span', {}, !lidos ? 'leia os silos' : dura === '1' ? 'dia de ração' : 'dias de ração')));
+    terceiro);
 }
 
 export function cartaoAndamento(app) {
@@ -43,6 +54,7 @@ export function cartaoAndamento(app) {
   return el('section', { class: 'card andamento' },
     el('h2', {}, `Lote em andamento${aviarios.length > 1 ? `, ${nome}` : ''}`),
     numerosGrandes(app, s, p),
+    aberto.carregadoEm ? el('p', { class: 'aviso-silo' }, `Aves carregadas em ${dataHoraBR(aberto.carregadoEm)}. Falta finalizar com o acerto.`) : null,
     s.pendentes.length ? el('p', { class: 'pendente' }, plural(s.pendentes.length, 'dia sem mortalidade', 'dias sem mortalidade')) : null,
     linhaPrevisao(p),
     el('button', { type: 'button', class: 'primario largo', onclick: ir(app, 'lote') }, 'Abrir o lote'),
@@ -60,6 +72,8 @@ export function desenharAndamento(container, app, { importar, lancar }) {
   if (tela === 'mortes') return desenharMortes(container, app, topo);
   if (tela === 'peso') return desenharPeso(container, app, topo);
   if (tela === 'finalizar') return desenharFinalizar(container, app, topo, { importar, lancar });
+  if (tela === 'luz') return desenharLuz(container, app, topo);
+  if (tela === 'carregar') return desenharCarregar(container, app, topo);
   return desenharLote(container, app, topo, sairDaPagina);
 }
 
@@ -91,8 +105,11 @@ function desenharLote(container, app, topo, sair) {
     topo(`Lote atual${aviarios.length > 1 ? `, ${nome}` : ''}`, sair),
     numerosGrandes(app, s, p),
     ...[
+      aberto.carregadoEm ? el('section', { class: 'card carregado' },
+        el('p', {}, el('strong', {}, `Aves carregadas em ${dataHoraBR(aberto.carregadoEm)}.`), ' Os silos estão parados.'),
+        el('button', { type: 'button', class: 'pequeno', onclick: ir(app, 'carregar') }, 'Mudar ou desmarcar')) : null,
       linhaPrevisao(p),
-      R.todosLidos(p.silos) && !p.silos.aberto ? el('p', { class: 'aviso-silo' }, 'Marque na aba Silos de qual estão comendo.') : null,
+      !aberto.carregadoEm && R.todosLidos(p.silos) && !p.silos.aberto ? el('p', { class: 'aviso-silo' }, 'Marque na aba Silos de qual estão comendo.') : null,
       s.pendentes.length ? el('p', { class: 'pendente' }, `Mortalidade sem lançar: ${plural(s.pendentes.length, 'dia', 'dias')}.`) : null,
       semPeso.length ? el('p', { class: 'pendente' }, `Peso pendente: ${semPeso.join(', ')} dias de idade.`) : null,
       el('div', { class: 'acoes-lote' },
@@ -106,7 +123,12 @@ function desenharLote(container, app, topo, sair) {
         est.ca && est.semSobra ? el('p', { class: 'pendente' }, 'A sobra de ração de quando alojou não foi informada: se tinha, a conversão está parecendo melhor do que é.') : null,
         leituraVelha && est.ca ? el('p', { class: 'pendente' }, 'Há silo sem leitura há mais de 7 dias.') : null,
         FONTES[aberto.linhagem] ? el('p', { class: 'dica fonte' }, `Peso ideal: tabela ${FONTES[aberto.linhagem]}.`) : null),
-      el('button', { type: 'button', class: 'largo', onclick: ir(app, 'iniciar') }, 'Corrigir dados do lote'),
+      el('section', { class: 'card' },
+        el('h2', {}, 'Programa de luz'),
+        el('p', {}, resumoDeHoje(aberto.luz, s.dia)),
+        el('button', { type: 'button', class: 'largo', onclick: ir(app, 'luz') }, aberto.luz?.length ? 'Mudar só neste lote' : 'Montar o programa deste lote')),
+      aberto.carregadoEm ? null : el('button', { type: 'button', class: 'largo', onclick: ir(app, 'carregar') }, 'Aves carregadas'),
+      el('button', { type: 'button', class: 'largo separado', onclick: ir(app, 'iniciar') }, 'Corrigir dados do lote'),
       el('button', { type: 'button', class: 'largo finalizar', onclick: ir(app, 'finalizar') }, 'Finalizar lote'),
     ].filter(Boolean));
 }
@@ -122,6 +144,61 @@ function desenharFinalizar(container, app, topo, { importar, lancar }) {
       el('button', { type: 'button', class: 'primario largo', onclick: importar }, 'Mandar o acerto'),
       el('button', { type: 'button', class: 'largo', onclick: lancar }, 'Digitar o acerto à mão'),
       s.pendentes.length ? el('button', { type: 'button', class: 'largo', onclick: ir(app, 'mortes') }, 'Preencher os dias pendentes') : null));
+}
+
+function desenharLuz(container, app, topo) {
+  const { aberto, luz: modelo } = app.estado;
+  rascunhoLuz ??= copiarPrograma(aberto.luz);
+  const redesenhar = () => desenharLuz(container, app, topo);
+  container.replaceChildren(...[topo('Luz deste lote'),
+    el('p', { class: 'dica' }, 'Muda só este lote. O modelo para os próximos fica em Ajustes. Dia 1 é o dia do alojamento.'),
+    !rascunhoLuz.length && modelo?.length ? el('button', {
+      type: 'button', class: 'largo', onclick: () => { rascunhoLuz = copiarPrograma(modelo); redesenhar(); },
+    }, 'Copiar o modelo de Ajustes') : null,
+    editorLuz(rascunhoLuz, aberto.luz, redesenhar, (linhas) => {
+      app.alterar((e) => {
+        // O que já passou fica contado com o programa antigo; o novo vale daqui para a frente.
+        const silos = e.silos ? R.consolidar(e.silos, contexto(e), new Date()) : null;
+        return A.mudarLuz(silos ? { ...e, silos: { ...silos, desfazer: null } } : e, linhas);
+      }, false);
+      rascunhoLuz = null;
+      app.avisar('Programa de luz salvo.');
+      voltarAoLote(app)();
+    })].filter(Boolean));
+}
+
+function desenharCarregar(container, app, topo) {
+  const { aberto } = app.estado;
+  const agora = new Date();
+  const quando = el('input', {
+    type: 'datetime-local', id: 'cg-quando', min: `${aberto.dataAlojamento}T00:00`, max: dataHoraCampo(agora),
+    value: dataHoraCampo(aberto.carregadoEm ? new Date(aberto.carregadoEm) : agora),
+  });
+  const erro = el('p', { class: 'erro', role: 'alert' });
+  const gravar = (iso, mensagem) => {
+    app.alterar((e) => {
+      if (!e.silos || !iso) return A.marcarCarregamento(e, iso);
+      const solto = A.marcarCarregamento(e, null);
+      const antiga = e.aberto.carregadoEm ? new Date(e.aberto.carregadoEm) : null;
+      const silos = R.devolverDepoisDaCarga(e.silos, contexto(solto), new Date(iso), new Date(), antiga);
+      return A.marcarCarregamento({ ...e, silos }, iso);
+    }, false);
+    app.avisar(mensagem);
+    voltarAoLote(app)();
+  };
+  container.replaceChildren(topo('Aves carregadas'),
+    el('section', { class: 'card' },
+      el('p', { class: 'dica' }, 'A partir desta hora os silos param de descer. O que sobrar fica neles para o próximo lote. O lote continua aberto até você mandar o acerto.'),
+      campo('Quando saiu o último caminhão', quando, { dica: 'Se cortaram a ração antes da apanha, coloque a hora do corte: é quando o silo parou de descer.' }), erro,
+      el('button', {
+        type: 'button', class: 'primario largo',
+        onclick: () => {
+          const d = new Date(quando.value);
+          if (Number.isNaN(d.getTime()) || d > new Date() || hojeISO(d) < aberto.dataAlojamento) { erro.textContent = 'Escolha um dia e hora entre o alojamento e agora.'; return; }
+          gravar(d.toISOString(), 'Aves carregadas. Silos parados.');
+        },
+      }, 'Marcar aves carregadas'),
+      aberto.carregadoEm ? el('button', { type: 'button', class: 'largo perigo separado', onclick: () => gravar(null, 'Marca de carregamento tirada.') }, 'Desmarcar (ainda não carregaram)') : null));
 }
 
 /** Campo de peso em gramas, mostrado em kg: 187 → 0,187. */
@@ -198,7 +275,7 @@ function desenharInicio(container, app, topo) {
     ['sobraInicial', 'Sobra nos silos quando alojou (kg)', aberto.sobraInicial],
   ].filter(([k]) => k === 'sobraInicial' || aberto[k] != null).map(([k, rotulo, v]) => [k, rotulo, inteiro(`i-${k}`, v, '')]) : [];
   const entregas = (aberto?.entregas ?? []).map((x) => el('li', {},
-    el('span', {}, `${dataBR(x.data)}: ${formatar(x.kg, 0)} kg`),
+    el('span', {}, `${dataBR(x.data)}: ${formatar(x.kg, 0)} kg${A.ehDoProximo(aberto, x) ? ' (próximo lote)' : ''}`),
     el('button', {
       type: 'button', class: 'pequeno perigo',
       onclick: () => {
@@ -231,6 +308,7 @@ function desenharInicio(container, app, topo) {
       app.alterar((e) => {
         let novo = e;
         if (!aberto) {
+          dados.luz = copiarPrograma(e.luz); // cada lote guarda o seu programa
           // O consumo passa a contar agora; a sobra do lote anterior entra na conta deste.
           const agora = new Date();
           const silos = R.consolidar(R.silosDe(e), { aberto: null }, agora);
@@ -260,7 +338,7 @@ function desenharInicio(container, app, topo) {
         type: 'button', class: 'largo perigo',
         onclick: () => {
           if (!confirmar('Cancelar o lote em andamento? Mortalidade, pesos e entregas anotados serão apagados.')) return;
-          app.alterar((e) => A.encerrarAberto(e.silos ? { ...e, silos: R.fecharConsumo(e.silos, contexto(e), new Date(), new Date()) } : e), false);
+          app.alterar((e) => A.encerrarAberto(e.silos ? { ...e, silos: R.fecharConsumo(e.silos, contexto(e), new Date(), new Date(), { soltar: false }) } : e), false);
           tela = null;
           app.irPara('lotes');
         },
