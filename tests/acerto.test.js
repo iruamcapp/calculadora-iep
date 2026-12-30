@@ -151,7 +151,7 @@ test('conferência: mortes lidas erradas não marcam se a porcentagem bate', asy
 test('conferência: índice da Aurora longe da conta do app marca o índice', async () => {
   const { conferirAcerto } = await import('../js/acerto.js');
   const r = lerAcerto(acertoLimpo);
-  assert.deepEqual(conferirAcerto({ ...r.campos, iepAurora: '412' }, r.impressos), ['iepAurora']);
+  assert.deepEqual(conferirAcerto({ ...r.campos, iepAurora: '412' }, r.impressos), ['iepAurora', 'racaoKg', 'pesoDigitos', 'entregues']);
 });
 
 test('conferência: peso que não bate com peso bruto e crescimento diário é marcado', async () => {

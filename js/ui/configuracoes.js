@@ -1,14 +1,13 @@
-// Aba Configurações: aviários, limites da classificação e backup.
-import { el, campo, confirmar } from './comum.js';
+// Aba Configurações: aviários e cópia de segurança.
+import { el, confirmar, dataBR } from './comum.js';
 import { adicionarAviario, renomearAviario, excluirAviario } from '../estado.js';
-import { LIMITES_PADRAO, validarLimites } from '../classificacao.js';
-import { exportarBackup, importarBackup, nomeArquivoBackup } from '../backup.js';
-import { lerNumero } from '../numeros.js';
+import { lerBackup, juntar, resolverConflitos, diferencas } from '../backup.js';
+import { mandarCopia, salvarArquivo } from './copia.js';
 
 export function desenhar(container, app) {
   container.replaceChildren(
     el('h1', {}, 'Configurações'),
-    el('div', { class: 'painel' }, secaoAviarios(app), secaoLimites(app), secaoBackup(app)),
+    el('div', { class: 'painel' }, secaoAviarios(app), secaoBackup(app)),
   );
 }
 
@@ -61,94 +60,69 @@ function secaoAviarios(app) {
     erro);
 }
 
-// Limites digitados e ainda não salvos: sobrevivem quando outra parte da tela é redesenhada.
-let rascunhoLimites = null;
-
-function secaoLimites(app) {
-  const { limites } = app.estado;
-  const entrada = (nivel) => el('input', {
-    type: 'text', id: `c-lim-${nivel}`, inputmode: 'numeric', autocomplete: 'off',
-    value: rascunhoLimites?.[nivel] ?? String(limites[nivel]),
-    oninput: (e) => { rascunhoLimites = { ...(rascunhoLimites ?? {}), [nivel]: e.target.value }; },
-  });
-  const ex = entrada('excelente');
-  const bo = entrada('bom');
-  const me = entrada('medio');
-  const ruim = el('strong', { class: 'ruim-valor' });
-  const atualizarRuim = () => { ruim.textContent = `abaixo de ${me.value.trim() || '—'}`; };
-  me.addEventListener('input', atualizarRuim);
-  atualizarRuim();
-  const erro = el('p', { class: 'erro' });
-
-  const linha = (nivel, nome, entradaOuValor) => el('div', { class: 'limite' },
-    el('label', { for: nivel === 'ruim' ? null : `c-lim-${nivel}`, class: `n-${nivel}` }, nome, nivel === 'ruim' ? null : el('span', { class: 'opcional' }, ' a partir de')),
-    entradaOuValor);
-
-  const salvarLimites = () => {
-    const novos = { excelente: lerNumero(ex.value), bom: lerNumero(bo.value), medio: lerNumero(me.value) };
-    const problema = validarLimites(novos);
-    erro.textContent = problema;
-    if (problema) return;
-    rascunhoLimites = null;
-    app.alterar((e) => ({ ...e, limites: novos }));
-    app.avisar('Limites salvos.');
-  };
-
-  return el('section', { class: 'card' },
-    el('h2', {}, 'Classificação do IEP'),
-    linha('excelente', 'Excelente', ex),
-    linha('bom', 'Bom', bo),
-    linha('medio', 'Médio', me),
-    linha('ruim', 'Ruim', ruim),
-    erro,
-    el('p', { class: 'dica', style: 'margin:0 0 12px' }, 'A classificação de todos os lotes acompanha os limites escolhidos aqui.'),
-    el('div', { class: 'botoes' },
-      el('button', {
-        type: 'button',
-        onclick: () => {
-          rascunhoLimites = null;
-          app.alterar((e) => ({ ...e, limites: { ...LIMITES_PADRAO } }));
-          app.avisar('Limites padrão restaurados.');
-        },
-      }, 'Restaurar padrão'),
-      el('button', { type: 'button', class: 'primario', onclick: salvarLimites }, 'Salvar limites')));
-}
-
 function secaoBackup(app) {
-  const erro = el('p', { class: 'erro' });
-  const arquivo = el('input', { type: 'file', accept: '.json,application/json', hidden: true, id: 'c-backup' });
+  const erro = el('p', { class: 'erro', role: 'alert' });
+  const escolhas = el('div');
+  const arquivo = el('input', { type: 'file', accept: '.txt,.json,text/plain,application/json', hidden: true, id: 'c-backup' });
 
   arquivo.addEventListener('change', async () => {
     const f = arquivo.files[0];
     arquivo.value = '';
+    erro.textContent = '';
     if (!f) return;
-    let novo;
+    let lido;
     try {
-      novo = importarBackup(await f.text());
+      lido = lerBackup(await f.text());
     } catch (e) {
       erro.textContent = e.message;
       return;
     }
-    if (!confirmar('Importar este backup vai substituir todos os dados atuais. Continuar?')) return;
-    app.alterar(() => novo);
-    app.avisar('Backup importado.');
+    const r = juntar(app.estado, lido.estado);
+    const deFora = lido.deFora ? ` ${lido.deFora} lote(s) com defeito no arquivo ficaram de fora.` : '';
+    const resumo = `${r.novos} lote(s) novo(s), ${r.iguais} já estavam no celular.${deFora}`;
+    const concluir = (marcadas) => {
+      // Junta de novo na hora de gravar, sobre o que estiver guardado.
+      app.alterar((e) => { const j = juntar(e, lido.estado); return resolverConflitos(j.estado, j.conflitos, marcadas); });
+      app.avisar('Backup juntado.');
+      window.alert(`Pronto: ${resumo}`);
+    };
+    if (!r.conflitos.length) { concluir([]); return; }
+    const marcadas = r.conflitos.map(() => 'celular');
+    escolhas.replaceChildren(
+      el('p', {}, el('strong', {}, `${r.conflitos.length} lote(s) estão diferentes no arquivo. Escolha qual vale.`)),
+      el('p', { class: 'dica' }, resumo),
+      ...r.conflitos.map((c, i) => {
+        const opcao = (valor, rotulo, lote) => el('label', { class: 'opcao' },
+          el('input', { type: 'radio', name: `conflito-${i}`, checked: valor === 'celular', onchange: () => { marcadas[i] = valor; } }),
+          el('span', {}, el('strong', {}, rotulo), diferencas(c.meu, c.arquivo).map((k) => el('span', {}, `${ROTULOS[k]}: ${mostrar(k, lote)}`))));
+        return el('fieldset', { class: 'conflito' }, el('legend', {}, `Lote ${c.meu.numero ?? '?'}`),
+          opcao('celular', 'Do celular', c.meu), opcao('arquivo', 'Do arquivo', c.arquivo));
+      }),
+      el('div', { class: 'botoes' },
+        el('button', { type: 'button', onclick: () => escolhas.replaceChildren() }, 'Cancelar'),
+        el('button', { type: 'button', class: 'primario', onclick: () => concluir(marcadas) }, 'Juntar')));
   });
 
-  const exportar = () => {
-    const url = URL.createObjectURL(new Blob([exportarBackup(app.estado)], { type: 'application/json' }));
-    const a = el('a', { href: url, download: nomeArquivoBackup(new Date()) });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   return el('section', { class: 'card' },
-    el('h2', {}, 'Backup'),
-    el('p', { class: 'dica', style: 'margin:0 0 12px' }, 'Os dados ficam salvos só neste celular. Exporte um backup de vez em quando e guarde o arquivo em outro lugar.'),
-    el('div', { class: 'botoes' },
-      el('button', { type: 'button', onclick: () => arquivo.click() }, 'Importar backup'),
-      el('button', { type: 'button', class: 'primario', onclick: exportar }, 'Exportar backup')),
+    el('h2', {}, 'Cópia de segurança'),
+    el('p', { class: 'dica', style: 'margin:0 0 12px' }, 'Os dados ficam neste celular. Mande uma cópia para o Drive de vez em quando. Trazer uma cópia junta com o que já está aqui, sem apagar.'),
+    el('button', { type: 'button', class: 'primario largo', onclick: () => mandarCopia(app) }, 'Mandar cópia pro Drive'),
+    el('div', { class: 'botoes', style: 'margin-top:10px' },
+      el('button', { type: 'button', onclick: () => salvarArquivo(app) }, 'Salvar no celular'),
+      el('button', { type: 'button', onclick: () => arquivo.click() }, 'Trazer uma cópia')),
     arquivo,
-    erro);
+    erro,
+    escolhas);
+}
+
+const ROTULOS = {
+  numero: 'Número', dataAlojamento: 'Alojamento', dataCarregamento: 'Carregamento', pintos: 'Pintos', entregues: 'Entregues',
+  pesoMedio: 'Peso médio', racaoKg: 'Ração', idade: 'Idade', valorRecebido: 'Valor', iepAurora: 'IEP da Aurora',
+};
+
+function mostrar(k, lote) {
+  const v = k === 'iepAurora' ? lote.extras.iepAurora : lote[k];
+  if (v == null || v === '') return '—';
+  if (k === 'dataAlojamento' || k === 'dataCarregamento') return dataBR(v);
+  return typeof v === 'number' ? v.toLocaleString('pt-BR') : v;
 }

@@ -35,12 +35,12 @@
 
 **Interfaces:**
 - Produces `lerAcerto(texto: string): { campos: Partial<Rascunho>, naoLidos: string[], impressos: { conversao, mortalidadePct, mortes, valorNota, aviario } , ehAcerto: boolean }`
-  - `campos`: `numero` (sem zeros à esquerda), `dataAlojamento`, `dataCarregamento` (AAAA-MM-DD), `pintos`, `entregues`, `pesoDigitos` (gramas), `racaoKg`, `idade`, `valorRecebido`, `iepAurora`, `linhagem`, `sexo`, `caAjustada`, `mortalidadeAjustada`, `condenacaoTotalPct`, `condenacaoParcialPct`, `pesoBrutoKg`, `valorPorAve`, `precoKgBonif`, `trocaCama` — números no formato do formulário (ex.: `'40.100'`, `'174.762,00'`, `'91.856,62'`), `idadeEditada: true`.
+  - `campos`: `numero` (sem zeros à esquerda), `dataAlojamento`, `dataCarregamento` (AAAA-MM-DD), `pintos`, `entregues`, `pesoDigitos` (gramas), `racaoKg`, `idade`, `valorRecebido`, `iepAurora`, `linhagem`, `sexo`, `caAjustada`, `mortalidadeAjustada`, `condenacaoTotalPct`, `condenacaoParcialPct`, `pesoBrutoKg`, `valorPorAve`, `precoKgBonif`, `trocaCama` — números no formato do formulário (ex.: `'40.000'`, `'172.500,00'`, `'70.250,40'`), `idadeEditada: true`.
   - `naoLidos`: campos obrigatórios sem valor.
   - `ehAcerto`: achou ao menos "Fechamento do lote" ou 3 rótulos conhecidos.
-- Regras de leitura: procurar o rótulo (sem acento, sem maiúscula, tolerante a 1 letra trocada nos rótulos longos) e pegar o primeiro número depois dele na mesma linha; corrigir `O→0`, `l/I→1` dentro de números; juntar "91.856, 62"; "Total pagar c/contribuições" com fallback "Valor total da nota"; linhagem = fim da "Procedência" aproximado para COBB/ROSS/HUBBARD (1 letra de diferença); "%" lido como "4" no fim de percentuais com 3 casas (ex.: "1,3154" → 1,315) só nos campos de %.
+- Regras de leitura: procurar o rótulo (sem acento, sem maiúscula, tolerante a 1 letra trocada nos rótulos longos) e pegar o primeiro número depois dele na mesma linha; corrigir `O→0`, `l/I→1` dentro de números; juntar "70.250, 40"; "Total pagar c/contribuições" com fallback "Valor total da nota"; linhagem = fim da "Procedência" aproximado para COBB/ROSS/HUBBARD (1 letra de diferença); "%" lido como "4" no fim de percentuais com 3 casas (ex.: "1,3154" → 1,315) só nos campos de %.
 
-- [ ] Step 1: testes que falham — `lê o acerto limpo` (todos os campos do texto inventado), `tolera erros típicos` (COBE→COBB, Ol→01, "91.856, 62", "1,3154"→"1,315", pontilhados), `valor da nota quando falta o total pagar`, `texto sem rótulos devolve vazio` (`ehAcerto: false`, todos em `naoLidos`).
+- [ ] Step 1: testes que falham — `lê o acerto limpo` (todos os campos do texto inventado), `tolera erros típicos` (COBE→COBB, Ol→01, "70.250, 40", "1,3154"→"1,315", pontilhados), `valor da nota quando falta o total pagar`, `texto sem rótulos devolve vazio` (`ehAcerto: false`, todos em `naoLidos`).
 - [ ] Step 2: ver falhar (`npm test`). Step 3: implementar. Step 4: ver passar. Step 5: commit `feat: interpretar o texto do acerto`.
 
 ### Task 2: Conferência das contas (`conferirAcerto`)
@@ -65,7 +65,7 @@
 
 **Interfaces:** `lerArquivo(arquivo: File, aoProgredir: (0..1) => void): Promise<{ texto: string, imagemURL: string }>`; `encerrarLeitor()`. PDF: PDF.js, texto da 1ª página montado em linhas pela posição vertical; se vier quase vazio, desenha a página num canvas (escala 2) e usa o Tesseract. Imagem: Tesseract direto. Um único worker do Tesseract reaproveitado na fila. Erro de rede ao baixar → `Error('Na primeira vez, a importação precisa de internet para baixar a ferramenta de leitura.')`.
 
-- [ ] Verificar no navegador (localhost): JPG real (lote 19) e um PDF gerado a partir dele (imprimir em PDF) → texto contém "Fechamento do lote" e "91.856"; 2ª leitura usa o cache (aba Rede). Commit `feat: leitor de PDF e imagem no aparelho`.
+- [ ] Verificar no navegador (localhost): JPG real (lote 7) e um PDF gerado a partir dele (imprimir em PDF) → texto contém "Fechamento do lote" e "70.250"; 2ª leitura usa o cache (aba Rede). Commit `feat: leitor de PDF e imagem no aparelho`.
 
 ### Task 5: Fila de importação na aba Lotes
 

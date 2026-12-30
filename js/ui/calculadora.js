@@ -2,7 +2,8 @@
 import { el, campo, confirmar, kg, dataBR, blocoIep, indices, mostrarErro, formatarEnquantoDigita } from './comum.js';
 import { loteVazio, validarLote, calcularLote, somaEntregas, racaoConsumida } from '../calculo.js';
 import { novoId } from '../estado.js';
-import { classificar } from '../classificacao.js';
+import { compararComMedia } from '../classificacao.js';
+import { indicadores } from '../lancamento.js';
 import { mascaraPeso, lerNumero } from '../numeros.js';
 
 // Ficam fora da função para não se perderem ao trocar de aba.
@@ -24,7 +25,7 @@ export function desenhar(container, app) {
     ...attrs,
   });
   // Pontos de milhar automáticos (ex.: 1400 → 1.400).
-  const milhar = (nome) => (e) => { guardar({ ...lote, [nome]: formatarEnquantoDigita(e.target, 0) }); atualizar(); };
+  const milhar = (nome) => (e) => { guardar({ ...lote, [nome]: formatarEnquantoDigita(e.target, 0, e) }); atualizar(); };
 
   function render() {
     container.replaceChildren(
@@ -76,7 +77,7 @@ export function desenhar(container, app) {
     if (modo === 'total') {
       partes.push(campo('Ração consumida (kg)', el('input', {
         type: 'text', id: 'c-total', inputmode: 'decimal', autocomplete: 'off', value: lote.racao.total, placeholder: 'Ex.: 95.200',
-        oninput: (e) => { mudarRacao({ total: formatarEnquantoDigita(e.target, 2) }); atualizar(); },
+        oninput: (e) => { mudarRacao({ total: formatarEnquantoDigita(e.target, 2, e) }); atualizar(); },
       }), { dica: 'já descontada a sobra', erro: 'racao' }));
       return partes;
     }
@@ -84,7 +85,7 @@ export function desenhar(container, app) {
     const emEdicao = lote.racao.entregas.find((e) => e.id === editando);
     const kgEntrada = el('input', {
       type: 'text', id: 'c-entrega-kg', inputmode: 'decimal', autocomplete: 'off', value: rascunho.kg, placeholder: 'Ex.: 12.000',
-      oninput: (e) => { rascunho.kg = formatarEnquantoDigita(e.target, 2); },
+      oninput: (e) => { rascunho.kg = formatarEnquantoDigita(e.target, 2, e); },
     });
     const dataEntrada = el('input', { type: 'date', id: 'c-entrega-data', value: rascunho.data, oninput: (e) => { rascunho.data = e.target.value; } });
     const erroEntrega = el('p', { class: 'erro' });
@@ -142,7 +143,7 @@ export function desenhar(container, app) {
       el('div', { class: 'total' }, el('span', {}, 'Total entregue'), el('span', { id: 'total-entregue' })),
       campo('Sobra de ração (kg)', el('input', {
         type: 'text', id: 'c-sobra', inputmode: 'decimal', autocomplete: 'off', value: lote.racao.sobra, placeholder: '0',
-        oninput: (e) => { mudarRacao({ sobra: formatarEnquantoDigita(e.target, 2) }); atualizar(); },
+        oninput: (e) => { mudarRacao({ sobra: formatarEnquantoDigita(e.target, 2, e) }); atualizar(); },
       }), { opcional: true, erro: 'sobra' }),
       el('div', { class: 'total destaque' }, el('span', {}, 'Ração consumida'), el('span', { id: 'consumo' })),
     );
@@ -171,7 +172,10 @@ export function desenhar(container, app) {
       caixa.replaceChildren(el('p', { class: 'vazio' }, 'Preencha os números para ver o IEP.'));
       return;
     }
-    caixa.replaceChildren(blocoIep(r.iep, classificar(r.iep, app.estado.limites)), indices(r));
+    // Estimado compara só com estimado (a conta do app nos lotes já lançados).
+    const meus = app.estado.lotes.map((l) => indicadores(l).iepApp);
+    const media = meus.reduce((a, b) => a + b, 0) / meus.length;
+    caixa.replaceChildren(blocoIep(r.iep, meus.length >= 2 ? compararComMedia(r.iep, media) : null), indices(r));
   }
 
   render();

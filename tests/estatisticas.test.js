@@ -27,7 +27,7 @@ test('resumo ignora lotes sem valor', () => {
   assert.equal(r.n, 5);
   assert.equal(r.totalRecebido, 220000);
   assert.equal(r.mediaRecebido, 55000);
-  perto(r.iepMedio, 491);
+  perto(r.iepMedio, 492.5);
   perto(r.mortalidadeMedia, 3);
   perto(r.caMedia, (1.5 + 1.45 + 1.5 + 1.5 + 180000 / 116400) / 5);
 });
@@ -43,7 +43,7 @@ test('porAno marca o ano atual', () => {
 });
 
 test('valorDe e serie em ordem de carregamento, sem vazios', () => {
-  assert.equal(valorDe(l3, 'iep') > 0, true);
+  assert.equal(valorDe(l3, 'iep'), null);
   assert.equal(valorDe(l4, 'valor'), null);
   assert.deepEqual(serie([l5, l1, l4, l2], 'valor').map((p) => p.lote.numero), [1, 2, 5]);
   assert.deepEqual(serie([l5, l1, l4, l2], 'iep').map((p) => p.valor), [480, 540, 500, 450]);
@@ -51,7 +51,7 @@ test('valorDe e serie em ordem de carregamento, sem vazios', () => {
 
 test('ranking por valor', () => {
   assert.deepEqual(ranking(lotesExemplo, 'valor').map((l) => l.numero), [2, 3, 1, 5]);
-  assert.deepEqual(ranking(lotesExemplo, 'iep').map((l) => l.numero), [2, 4, 3, 1, 5]);
+  assert.deepEqual(ranking(lotesExemplo, 'iep').map((l) => l.numero), [2, 4, 1, 5]);
 });
 
 test('comparar respeita menor é melhor', () => {

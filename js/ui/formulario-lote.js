@@ -1,8 +1,10 @@
 // Formulário de lançamento/edição de um lote. Os campos seguem a ordem do acerto da Aurora.
 import { el, campo, confirmar, revelar, mostrarErro, formatarEnquantoDigita } from './comum.js';
 import {
-  idadeSugerida, validarRascunho, avisosRascunho, rascunhoParaLote, previaRascunho,
+  idadeSugerida, validarRascunho, avisosRascunho, rascunhoParaLote, previaRascunho, numerosForaDoNormal,
 } from '../lancamento.js';
+import { fechaOAberto, compararComAcerto, totalMortes } from '../andamento.js';
+import { oferecerCopia } from './copia.js';
 import { salvarLote, acharDuplicado, excluirLote, novoId } from '../estado.js';
 import { formatar, mascaraPeso } from '../numeros.js';
 
@@ -23,7 +25,7 @@ const EXTRAS = [
  * O rascunho é alterado no lugar (é do dono da tela), e aoMudar avisa a cada tecla.
  * Com , é a conferência de um acerto lido: mostra o acerto, marca os campos e troca os botões.
  */
-export function desenharFormulario(container, app, { rascunho: r, loteId, aoMudar, aoTerminar, importacao }) {
+export function desenharFormulario(container, app, { rascunho: r, loteId, aoMudar, aoTerminar, importacao, fechaAberto, defeituoso }) {
   const { estado } = app;
   let mostrarVazios = false;
 
@@ -35,7 +37,10 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
   });
 
   // Pontos de milhar automáticos (ex.: 80000 → 80.000); casas = quantos números depois da vírgula.
-  const milhar = (nome, casas) => (e) => mudar(nome, formatarEnquantoDigita(e.target, casas));
+  const milhar = (nome, casas) => (e) => mudar(nome, formatarEnquantoDigita(e.target, casas, e));
+  // Lotes já lançados, menos o que está sendo editado: base para comparar.
+  const outros = estado.lotes.filter((l) => l.id !== loteId);
+  const fechando = () => !loteId && !defeituoso && estado.aberto && (fechaAberto ? r.aviarioId === estado.aberto.aviarioId : fechaOAberto(estado.aberto, r));
 
   const idade = entrada('idade', {
     inputmode: 'decimal',
@@ -105,7 +110,7 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
       el('div', { class: 'grade' },
         campo('Peso médio (kg)', peso, { erro: 'pesoDigitos' }),
         campo('Ração consumida (kg)', entrada('racaoKg', { inputmode: 'decimal', placeholder: 'Ex.: 175.300', oninput: milhar('racaoKg', 2) }), { erro: 'racaoKg' })),
-      campo('Valor recebido (R$)', entrada('valorRecebido', { inputmode: 'decimal', placeholder: 'Ex.: 64.633,75', oninput: milhar('valorRecebido', 2) }),
+      campo('Valor recebido (R$)', entrada('valorRecebido', { inputmode: 'decimal', placeholder: 'Ex.: 65.432,10', oninput: milhar('valorRecebido', 2) }),
         { dica: 'O "Total pagar c/ contribuições" do acerto.', erro: 'valorRecebido' }),
     )),
     el('div', { class: 'col-lateral' },
@@ -157,7 +162,14 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     } else {
       previa.replaceChildren(el('p', { class: 'vazio' }, 'Preencha pintos, entregues, peso, ração e idade para ver a conta.'));
     }
-    container.querySelector('#f-avisos').replaceChildren(...avisosRascunho(r).map((a) => el('li', {}, a)));
+    const avisos = avisosRascunho(r, outros);
+    if (fechando()) avisos.unshift('Ao salvar, o lote em andamento é finalizado.', ...compararComAcerto(estado.aberto, r));
+    if (importacao?.aviarioLido) {
+      // Compara com o número de aviário dos acertos já salvos neste aviário.
+      const antes = outros.find((l) => l.aviarioId === r.aviarioId && l.aviarioAcerto)?.aviarioAcerto;
+      if (antes && Number(antes) !== Number(importacao.aviarioLido)) avisos.unshift(`O acerto diz aviário ${importacao.aviarioLido}, mas os anteriores daqui diziam ${antes}. Confira o aviário.`);
+    }
+    container.querySelector('#f-avisos').replaceChildren(...avisos.map((a) => el('li', {}, a)));
   }
 
   function cancelar() {
@@ -179,10 +191,25 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     const aviario = estado.aviarios.find((a) => a.id === r.aviarioId);
     const repetido = acharDuplicado(estado, r.aviarioId, numero, loteId);
     if (repetido && !confirmar(`Já existe o lote ${numero} no ${aviario.nome}. Substituir pelo que você digitou?`)) return;
+    const estranhos = numerosForaDoNormal(r, outros);
+    if (estranhos.length && !confirmar(`${estranhos.join('\n')}\n\nSalvar assim mesmo?`)) return;
     const id = repetido?.id ?? loteId ?? novoId();
     const lote = rascunhoParaLote(r, { id, origem: importacao ? 'acerto' : 'manual', lancadoEm: new Date().toISOString() });
-    app.alterar((e) => salvarLote(repetido && loteId ? excluirLote(e, loteId) : e, lote), false);
+    if (importacao?.aviarioLido) lote.aviarioAcerto = importacao.aviarioLido;
+    const fecha = fechando();
+    if (fecha) {
+      lote.anotado = { mortes: totalMortes(estado.aberto), porDia: estado.aberto.mortes };
+      if (!importacao) lote.origem = 'manual';
+    }
+    app.alterar((e) => {
+      let s = salvarLote(repetido && loteId ? excluirLote(e, loteId) : e, lote);
+      if (fecha) s = { ...s, aberto: null };
+      if (defeituoso) s = { ...s, defeituosos: (s.defeituosos ?? []).filter((d) => JSON.stringify(d) !== JSON.stringify(defeituoso)) };
+      return s;
+    }, false);
     app.avisar(`Lote ${numero} salvo.`);
     aoTerminar(id, proximo);
+    // Na importação e no "salvar e lançar o próximo", a pergunta vem só no fim.
+    if (!importacao && !proximo) oferecerCopia(app);
   }
 }

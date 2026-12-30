@@ -19,7 +19,7 @@ const corrigirDigitos = (t) => t.replace(/[Oo]/g, '0').replace(/[lI|]/g, '1');
  */
 function numerosDepois(linha, inicio) {
   return linha.slice(inicio)
-    .replace(/(\d), (\d{2})\b/g, '$1,$2') // "91.856, 62" → "91.856,62"
+    .replace(/(\d), (\d{2})\b/g, '$1,$2') // "70.250, 40" → "70.250,40"
     .split(/\s+/)
     .filter((t) => t && !t.includes('..') && !/^[.:;]/.test(t))
     .map((t) => t.replace(/%.*$/, '').replace(/^[^\p{L}\d]+|[^\d]+$/gu, '')) // tira "—", "(", ":", ")" e o que vem depois do %
@@ -228,7 +228,8 @@ export function conferirAcerto(campos, impressos) {
   if (!contaSuspeita && ok(iep, pintos, entregues, peso, racao, idadeLote)) {
     const viab = (entregues / pintos) * 100, conv = racao / (peso * entregues);
     const iepApp = ((viab * peso) / (idadeLote * conv)) * 100;
-    if (Math.abs(iep - iepApp - 10) > 15) marcar('iepAurora');
+    // Não dá para saber qual número foi lido errado: marca os que entram na conta.
+    if (Math.abs(iep - iepApp - 10) > 15) marcar('iepAurora', 'racaoKg', 'pesoDigitos', 'entregues');
   }
 
   const idade = lerNumero(campos.idade), d = dias(campos.dataAlojamento, campos.dataCarregamento);

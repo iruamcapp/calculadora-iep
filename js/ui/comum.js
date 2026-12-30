@@ -1,5 +1,5 @@
 // Ajudantes de interface usados pelas três abas.
-import { formatar, mascaraMilhar, posicaoCursor } from '../numeros.js';
+import { formatar, mascaraMilhar, posicaoCursor, converterPontoDigitado } from '../numeros.js';
 
 const PROPRIEDADES = new Set(['value', 'checked', 'selected', 'disabled', 'hidden']);
 
@@ -46,11 +46,11 @@ export function dataBR(iso) {
 /** Data e hora local de um instante ISO, só a data. */
 export const diaLocal = (instanteISO) => new Date(instanteISO).toLocaleDateString('pt-BR');
 
-export function blocoIep(iep, classificacao) {
+export function blocoIep(iep, comparacao) {
   return el('div', { class: 'iep' },
-    el('div', { class: 'iep-rotulo' }, 'IEP'),
-    el('div', { class: `iep-valor n-${classificacao.nivel}` }, formatar(iep, 0)),
-    el('div', { class: `selo n-${classificacao.nivel}` }, classificacao.nome));
+    el('div', { class: 'iep-rotulo' }, 'IEP estimado'),
+    el('div', { class: 'iep-valor' }, formatar(iep, 0)),
+    comparacao ? el('div', { class: `selo n-${comparacao.nivel}` }, comparacao.nome) : null);
 }
 
 export function indices(r) {
@@ -107,7 +107,15 @@ export function recolher(elemento, depois) {
 }
 
 /** Formata o campo com pontos de milhar enquanto a pessoa digita, sem o cursor pular. Devolve o texto novo. */
-export function formatarEnquantoDigita(input, casas) {
+export function formatarEnquantoDigita(input, casas, evento) {
+  if (casas > 0 && evento) {
+    const trocado = converterPontoDigitado(input.value, input.selectionStart ?? input.value.length, evento.inputType, evento.data);
+    if (trocado !== input.value) {
+      const p = input.selectionStart;
+      input.value = trocado;
+      try { input.setSelectionRange(p, p); } catch { /* campo sem cursor */ }
+    }
+  }
   const ate = input.selectionStart ?? input.value.length;
   const contaveis = casas > 0 ? /[\d,]/g : /\d/g;
   const antes = (input.value.slice(0, ate).match(contaveis) ?? []).length;

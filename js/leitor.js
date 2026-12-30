@@ -57,7 +57,8 @@ async function obterPdfjs() {
  */
 async function prepararImagem(fonte) {
   const bitmap = fonte instanceof HTMLCanvasElement ? fonte : await createImageBitmap(fonte);
-  const escala = Math.min(3, Math.max(1, 2400 / bitmap.width));
+  // Aumenta print pequeno (até 3×) e reduz foto grande de câmera, que pesa na memória do celular.
+  const escala = Math.min(3, 2400 / bitmap.width);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * escala);
   canvas.height = Math.round(bitmap.height * escala);
@@ -81,6 +82,20 @@ async function prepararImagem(fonte) {
   ctx.putImageData(img, 0, 0);
   bitmap.close?.();
   return canvas;
+}
+
+/** Foto grande de câmera: reduz antes de ler e de guardar. Print comum passa como está. */
+async function reduzirFoto(arquivo) {
+  const bitmap = await createImageBitmap(arquivo);
+  if (bitmap.width <= 2400) { bitmap.close?.(); return arquivo; }
+  const canvas = document.createElement('canvas');
+  canvas.width = 2400;
+  canvas.height = Math.round((bitmap.height * 2400) / bitmap.width);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b ?? arquivo), 'image/jpeg', 0.9));
 }
 
 /**
@@ -131,8 +146,9 @@ const blobDoCanvas = (canvas) => new Promise((resolve) => canvas.toBlob(resolve,
 export async function lerArquivo(arquivo, aoProgredir = () => {}) {
   const ehPdf = arquivo.type === 'application/pdf' || /\.pdf$/i.test(arquivo.name);
   if (!ehPdf) {
-    const [texto, texto2] = await lerImagem(arquivo, aoProgredir);
-    return [{ texto, texto2, imagem: arquivo, imagemURL: URL.createObjectURL(arquivo) }];
+    const imagem = await reduzirFoto(arquivo);
+    const [texto, texto2] = await lerImagem(imagem, aoProgredir);
+    return [{ texto, texto2, imagem, imagemURL: URL.createObjectURL(imagem) }];
   }
   const lib = await obterPdfjs();
   const doc = await lib.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;

@@ -21,9 +21,9 @@ test('idadeSugerida vem das datas', () => {
 });
 
 test('lê valor com R$ e pontos', () => {
-  assert.equal(lerValor('R$ 64.633,75'), 64633.75);
+  assert.equal(lerValor('R$ 65.432,10'), 65432.1);
   assert.equal(lerValor(' 530 '), 530);
-  assert.equal(lerValor('37.816'), 37816);
+  assert.equal(lerValor('37.500'), 37500);
   assert.ok(Number.isNaN(lerValor('abc')));
 });
 
@@ -77,7 +77,7 @@ test('indicadores do lote', () => {
 
 test('avisos não bloqueiam', () => {
   const r = { ...rascunhoExemplo, entregues: '41.000' };
-  assert.equal(avisosRascunho(r).length, 1);
+  assert.ok(avisosRascunho(r).some((a) => a.includes('entregues é maior')));
   assert.deepEqual(validarRascunho(r), []);
   assert.deepEqual(avisosRascunho(rascunhoExemplo), []);
 });

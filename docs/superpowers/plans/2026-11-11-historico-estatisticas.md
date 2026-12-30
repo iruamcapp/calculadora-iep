@@ -26,7 +26,7 @@
 ## Review Focus
 
 1. **Celular com dados da versão 1 abre a versão nova** → nenhum lote finalizado se perde; aparecem na aba Lotes como "calculadora-antiga". (Task 2: `migra v1 sem perder lotes`, `carregar migra v1 guardado`.)
-2. **Números digitados de vários jeitos** ("37.816", "1.234,56", "R$ 64.633,75", " 530 ") → lidos certo; "abc" vira erro no campo. (Task 1: `lê valor com R$ e pontos`.)
+2. **Números digitados de vários jeitos** ("37.500", "1.234,56", "R$ 65.432,10", " 530 ") → lidos certo; "abc" vira erro no campo. (Task 1: `lê valor com R$ e pontos`.)
 3. **Lote antigo sem valor recebido** → fora das médias de valor e do ranking por valor, mas conta no IEP médio; nada vira NaN na tela. (Task 3: `resumo ignora lotes sem valor`.)
 4. **Lançar um número que já existe no mesmo aviário** → pergunta se substitui; editar o próprio lote não dispara o aviso; mesmo número em outro aviário é permitido. (Task 2: `acharDuplicado`.)
 5. **Período/aviário sem lotes ou com 1 lote** → resumo sem divisão por zero (médias `null`, tela mostra "—"); comparar exige 2 lotes. (Task 3: `resumo de lista vazia`.)
@@ -57,9 +57,9 @@
 
 - [ ] **Step 1: Escrever os testes que falham** em `tests/lancamento.test.js`:
   - `diasEntre conta dias`: `diasEntre('2022-08-08','2022-09-17') === 40`; `diasEntre('','2022-09-17')` é NaN.
-  - `lê valor com R$ e pontos`: `lerValor('R$ 64.633,75') === 64633.75`; `lerValor(' 530 ') === 530`; `lerValor('37.816') === 37816`; `lerValor('abc')` é NaN.
+  - `lê valor com R$ e pontos`: `lerValor('R$ 65.432,10') === 65432.1`; `lerValor(' 530 ') === 530`; `lerValor('37.500') === 37500`; `lerValor('abc')` é NaN.
   - `rascunho vazio tem todos os obrigatórios faltando`: os campos com erro `tipo:'vazio'` em `validarRascunho(rascunhoVazio('a'))` são exatamente `numero, dataAlojamento, dataCarregamento, pintos, entregues, pesoDigitos, racaoKg, valorRecebido, idade`.
-  - `rascunho de exemplo é válido e vira lote`: `rascunhoExemplo` (lote 1 inventado: 39.000 pintos, 37.816 entregues, peso 3,138, ração 175.294, idade 39,68, valor 64.633,75, iepAurora 530) → `validarRascunho` vazio; `rascunhoParaLote(...)` tem `numero === 1`, `pesoMedio === 3.138`, `valorRecebido === 64633.75`, `extras.iepAurora === 530`.
+  - `rascunho de exemplo é válido e vira lote`: `rascunhoExemplo` (lote 1 inventado: 39.000 pintos, 37.500 entregues, peso 3,100, ração 175.000, idade 39,50, valor 65.432,10, iepAurora 530) → `validarRascunho` vazio; `rascunhoParaLote(...)` tem `numero === 1`, `pesoMedio === 3.138`, `valorRecebido === 65432.1`, `extras.iepAurora === 530`.
   - `número do lote precisa ser inteiro positivo`: `'0'`, `'2,5'`, `'x'` dão erro em `numero`.
   - `indicadores do lote`: com `rascunhoExemplo` → `ca` ≈ 1,477 (±0,001), `mortalidade` ≈ 3,036 (±0,001), `iep === 530`, `iepCalculado === false`; sem `iepAurora` → `iep === iepApp` e `iepCalculado === true`.
   - `avisos não bloqueiam`: entregues 40.000 com pintos 39.000 → `avisosRascunho` tem 1 aviso e `validarRascunho` vazio.
@@ -137,7 +137,7 @@ Migração de cada item do histórico v1 → `Lote`: `id` e `aviarioId` iguais; 
 - [ ] **Step 2: Rodar e ver falhar** — `npm test` → FAIL "Cannot find module".
 - [ ] **Step 3: Implementar `js/estatisticas.js`.**
 - [ ] **Step 4: Rodar e ver passar** — `npm test` → PASS.
-- [ ] **Step 5: Conferência com os 24 lotes reais (local, fora do git).** Escrever `tools/conferir-lotes.js`: lê o CSV (separador `;`, ponto decimal), monta `Lote`s, imprime `resumo` e `porAno`. Rodar `node tools/conferir-lotes.js`. Esperado (análise já mostrada ao produtor): média por lote ≈ R$ 61.442, IEP médio ≈ 479; por ano, média por lote 2022 ≈ 58.134, 2023 ≈ 37.560, 2024 ≈ 68.376, 2025 ≈ 71.754, 2026 ≈ 65.951; `lotesFaltando` → `[8]`; melhor lote por valor = 19, pior = 5. Diferença → investigar antes de seguir.
+- [ ] **Step 5: Conferência com os 24 lotes reais (local, fora do git).** Escrever `tools/conferir-lotes.js`: lê o CSV (separador `;`, ponto decimal), monta `Lote`s, imprime `resumo` e `porAno`. Rodar `node tools/conferir-lotes.js`. Esperado (análise já mostrada ao produtor): os números que o produtor já conhece (ficam fora do repositório). Diferença → investigar antes de seguir.
 - [ ] **Step 6: Commit** — `git add js/estatisticas.js tests/estatisticas.test.js tools/conferir-lotes.js` · `git commit -m "feat: contas das estatísticas"` (conferir com `git status` que nada de `exemplos-acerto/` aparece).
 
 ### Task 4: Nova navegação em 4 abas + Calculadora simples

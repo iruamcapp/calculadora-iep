@@ -18,3 +18,10 @@ export function validarLimites(limites) {
   const ok = [excelente, bom, medio].every((n) => Number.isFinite(n) && n > 0) && excelente > bom && bom > medio;
   return ok ? '' : 'Os limites precisam estar em ordem: Excelente maior que Bom, e Bom maior que Médio, todos maiores que zero.';
 }
+
+/** Como o IEP ficou contra a média do próprio produtor (até 3% de diferença = na média). */
+export function compararComMedia(valor, media) {
+  if (valor > media * 1.03) return { nivel: 'acima', nome: 'acima da média' };
+  if (valor < media * 0.97) return { nivel: 'abaixo', nome: 'abaixo da média' };
+  return { nivel: 'na', nome: 'na média' };
+}

@@ -5,10 +5,13 @@ import {
   importacaoEmAndamento, importacaoVisivel, iniciarImportacao, desenharImportacao, pausarImportacao, continuarImportacao,
   resumoImportacao, descartarImportacao,
 } from './importacao.js';
-import { rascunhoVazio, loteParaRascunho, indicadores } from '../lancamento.js';
+import { rascunhoVazio, loteParaRascunho, indicadores, rascunhoDeDefeituoso } from '../lancamento.js';
+import { cartaoAndamento, desenharAndamento, telaAndamento, fecharTelaAndamento } from './andamento.js';
+import { mandarCopia } from './copia.js';
+import { diasDesde } from '../backup.js';
 import { listarLotes, excluirLote, marcarNaoExiste, proximoNumero } from '../estado.js';
 import { lotesFaltando } from '../estatisticas.js';
-import { classificar } from '../classificacao.js';
+import { compararComMedia } from '../classificacao.js';
 import { formatar } from '../numeros.js';
 
 // Ficam fora da função para não se perderem ao redesenhar ou trocar de aba.
@@ -21,7 +24,8 @@ const reaisCurto = (n) => `R$ ${formatar(n, 0)}`;
 /** Em que tela da aba Lotes o produtor está (para o gesto de voltar do celular). */
 export function subtela() {
   if (importacaoVisivel()) return 'importacao';
-  return formulario ? 'formulario' : 'lista';
+  if (formulario) return 'formulario';
+  return telaAndamento() ? 'andamento' : 'lista';
 }
 
 const temDigitado = (r) => ['numero', 'dataAlojamento', 'dataCarregamento', 'pintos', 'entregues', 'pesoDigitos', 'racaoKg', 'valorRecebido'].some((k) => String(r[k] ?? '').trim());
@@ -33,7 +37,8 @@ const temDigitado = (r) => ['numero', 'dataAlojamento', 'dataCarregamento', 'pin
 export function irParaSubtela(destino) {
   if (destino === 'importacao') { continuarImportacao(); return true; }
   if (importacaoVisivel()) pausarImportacao(); // a importação fica guardada; um aviso na lista deixa continuar
-  if (destino === 'formulario') return true;
+  if (destino === 'formulario' || destino === 'andamento') return true;
+  fecharTelaAndamento();
   if (formulario) {
     if (formulario.loteId == null && !temDigitado(formulario.rascunho)) { formulario = null; return true; }
     if (!confirmar(formulario.loteId ? 'Sair sem salvar as alterações?' : 'Sair e descartar o lote que você está lançando?')) return false;
@@ -58,6 +63,7 @@ export function desenhar(container, app, opcoes = {}) {
       ...formulario,
       aoMudar: () => {},
       aoTerminar: (salvoId, proximo) => {
+        if (salvoId) fecharTelaAndamento();
         if (proximo) {
           const { aviarioId } = formulario.rascunho;
           formulario = { rascunho: rascunhoVazio(aviarioId, proximoNumero(app.estado, aviarioId)), loteId: null };
@@ -73,9 +79,25 @@ export function desenhar(container, app, opcoes = {}) {
 
   const seletor = el('input', {
     type: 'file', accept: '.pdf,application/pdf,image/*', multiple: true, hidden: true, 'aria-label': 'Escolher acertos',
-    onchange: (e) => { if (e.target.files.length) iniciarImportacao(e.target.files, app); },
+    onchange: (e) => { if (e.target.files.length) { fecharTelaAndamento(); iniciarImportacao(e.target.files, app); } },
   });
-  const abrirFormulario = (rascunho, loteId = null) => { formulario = { rascunho, loteId }; app.irPara('lotes'); };
+  const abrirFormulario = (rascunho, loteId = null, extra = {}) => { formulario = { rascunho, loteId, ...extra }; app.irPara('lotes'); };
+  if (telaAndamento()) {
+    container.replaceChildren();
+    desenharAndamento(container, app, {
+      importar: () => seletor.click(),
+      lancar: () => {
+        const { aberto } = app.estado;
+        const r = rascunhoVazio(aberto.aviarioId, proximoNumero(app.estado, aberto.aviarioId));
+        abrirFormulario({ ...r, dataAlojamento: aberto.dataAlojamento, pintos: formatar(aberto.pintos, 0) }, null, { fechaAberto: true });
+      },
+    });
+    container.append(seletor);
+    return;
+  }
+  const dias = diasDesde(estado.ultimoBackup);
+  const comAurora = estado.lotes.map((l) => l.extras.iepAurora).filter((v) => v != null);
+  const mediaAurora = comAurora.reduce((a, b) => a + b, 0) / comAurora.length;
   const lotes = listarLotes(estado, filtro);
   const avisos = estado.aviarios
     .filter((a) => filtro === 'todos' || a.id === filtro)
@@ -90,6 +112,11 @@ export function desenhar(container, app, opcoes = {}) {
       el('button', { type: 'button', onclick: () => seletor.click() }, 'Importar acertos'),
       el('button', { type: 'button', class: 'primario', onclick: () => app.irPara('lotes', { lancar: true }) }, '+ Lançar lote')),
     seletor,
+    estado.lotes.length || estado.aberto ? el('div', { class: `backup-linha${dias == null || dias > 7 ? ' atrasado' : ''}` },
+      el('span', {}, dias == null ? 'Ainda sem cópia de segurança' : dias === 0 ? 'Último backup: hoje' : `Último backup há ${dias} ${dias === 1 ? 'dia' : 'dias'}`),
+      el('button', { type: 'button', class: 'pequeno', onclick: () => mandarCopia(app) }, 'Mandar cópia')) : null,
+    (estado.defeituosos ?? []).map(avisoDefeituoso),
+    cartaoAndamento(app),
     importacaoEmAndamento() ? avisoImportacao() : null,
     avisos.map(avisoFaltando),
     umAviario ? null : el('section', { class: 'card filtro' },
@@ -116,7 +143,8 @@ export function desenhar(container, app, opcoes = {}) {
   /** Importação guardada (o produtor voltou ou fechou o app): continuar ou descartar. */
   function avisoImportacao() {
     const r = resumoImportacao();
-    const texto = r.fase === 'lendo' ? `Lendo os acertos: ${(r.lendo?.i ?? 0) + 1} de ${r.total}…`
+    const texto = r.interrompida ? 'A leitura foi interrompida. Continuar ou descartar?'
+      : r.fase === 'lendo' ? `Lendo os acertos: ${(r.lendo?.i ?? 0) + 1} de ${r.total}…`
       : r.fase === 'conferindo' ? `Você tem ${r.faltam} ${r.faltam === 1 ? 'acerto' : 'acertos'} para conferir.`
         : 'A importação de acertos terminou. Veja o resumo.';
     return el('section', { class: 'card faltando importacao-guardada', role: 'status' },
@@ -127,6 +155,22 @@ export function desenhar(container, app, opcoes = {}) {
           type: 'button', class: 'pequeno',
           onclick: () => { if (confirmar('Descartar a importação? Os acertos que ainda não foram salvos se perdem; os já salvos continuam.')) descartarImportacao(); app.irPara('lotes'); },
         }, 'Descartar')));
+  }
+
+  function avisoDefeituoso(bruto, indice) {
+    return el('section', { class: 'card faltando', role: 'alert' },
+      el('p', {}, el('strong', {}, `Lote ${bruto?.numero ?? '?'} com defeito. `), 'Ele está guardado à parte; os outros estão normais.'),
+      el('div', { class: 'botoes' },
+        el('button', {
+          type: 'button', class: 'pequeno primario',
+          onclick: () => abrirFormulario(rascunhoDeDefeituoso(bruto, estado.aviarios), null, { defeituoso: bruto }),
+        }, 'Recuperar'),
+        el('button', {
+          type: 'button', class: 'pequeno perigo',
+          onclick: () => {
+            if (confirmar('Apagar de vez este lote com defeito?')) app.alterar((e) => ({ ...e, defeituosos: (e.defeituosos ?? []).filter((_, i) => i !== indice) }));
+          },
+        }, 'Apagar')));
   }
 
   function avisoFaltando({ aviario, faltam }) {
@@ -150,25 +194,25 @@ export function desenhar(container, app, opcoes = {}) {
 
   function item(l) {
     const i = indicadores(l);
-    const c = classificar(i.iep, estado.limites);
+    const c = !i.iepCalculado && comAurora.length >= 3 ? compararComMedia(i.iep, mediaAurora) : null;
     const antigo = l.origem === 'calculadora-antiga';
     const semValor = l.valorRecebido == null;
+    const { mortalidadeAjustada: _fora, ...extras } = l.extras;
     const linhas = [
+      [i.iepCalculado ? 'IEP estimado' : 'IEP da Aurora', formatar(i.iep, 0)],
+      ['Conversão alimentar', formatar(i.ca, 3)],
+      ['Peso médio', `${formatar(l.pesoMedio, 3)} kg`],
+      ['Idade de carregamento', `${formatar(l.idade, Number.isInteger(l.idade) ? 0 : 2)} dias`],
+      ['Valor recebido', semValor ? '—' : reais(l.valorRecebido)],
+      ...(i.iepCalculado ? [] : [['IEP estimado pelo app', formatar(i.iepApp, 0)]]),
       ['Aviário', nomeAviario(l.aviarioId)],
       ['Alojamento', dataBR(l.dataAlojamento) || '—'],
       ['Início do carregamento', dataBR(l.dataCarregamento) || '—'],
-      ['Idade', `${formatar(l.idade, Number.isInteger(l.idade) ? 0 : 2)} dias`],
       ['Pintos alojados', formatar(l.pintos, 0)],
       ['Frangos entregues', formatar(l.entregues, 0)],
-      ['Mortalidade', `${formatar(i.mortalidade, 2)} %`],
-      ['Peso médio', `${formatar(l.pesoMedio, 3)} kg`],
       ['Ração consumida', `${formatar(l.racaoKg, 0)} kg`],
-      ['Conversão alimentar', formatar(i.ca, 3)],
       ['Ganho médio diário', `${formatar(i.gmd, 1)} g/dia`],
-      ['IEP do app', formatar(i.iepApp, 0)],
-      ['IEP da Aurora', l.extras.iepAurora == null ? '—' : formatar(l.extras.iepAurora, 0)],
-      ['Valor recebido', semValor ? '—' : reais(l.valorRecebido)],
-      ...extrasPreenchidos(l.extras),
+      ...extrasPreenchidos(extras),
     ];
 
     return el('details', { class: `lote${semValor ? ' incompleto' : ''}`, 'data-lote': l.id },
@@ -178,8 +222,8 @@ export function desenhar(container, app, opcoes = {}) {
           el('span', {}, l.dataCarregamento ? `Carregado em ${dataBR(l.dataCarregamento)}` : `Finalizado em ${diaLocal(l.lancadoEm)}`),
           el('b', {}, semValor ? 'Falta o valor recebido' : reaisCurto(l.valorRecebido))),
         el('div', { class: 'dir' },
-          el('b', { class: `n-${c.nivel}` }, formatar(i.iep, 0)),
-          i.iepCalculado ? el('span', { class: 'marca' }, 'IEP calculado pelo app') : el('span', { class: `selo mini n-${c.nivel}` }, c.nome))),
+          el('b', {}, formatar(i.iep, 0)),
+          i.iepCalculado ? el('span', { class: 'marca' }, 'IEP estimado') : c ? el('span', { class: `marca n-${c.nivel}` }, c.nome) : null)),
       el('div', { class: 'corpo' },
         antigo ? el('p', { class: 'dica' }, 'Este lote veio da calculadora antiga. Toque em Editar para completar com os dados do acerto.') : null,
         el('dl', { class: 'dados' }, linhas.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])),
@@ -198,7 +242,8 @@ export function desenhar(container, app, opcoes = {}) {
 const listaNumeros = (nums) => (nums.length > 5 ? `${nums.slice(0, 5).join(', ')}…` : `${nums.slice(0, -1).join(', ')} e ${nums.at(-1)}`);
 
 const ROTULOS_EXTRAS = {
-  linhagem: 'Linhagem', sexo: 'Sexo', caAjustada: 'Conversão ajustada', mortalidadeAjustada: 'Mortalidade ajustada (%)',
+  // mortalidade fica fora do lote fechado (pedido do produtor)
+  linhagem: 'Linhagem', sexo: 'Sexo', caAjustada: 'Conversão ajustada',
   condenacaoTotalPct: 'Condenação total (%)', condenacaoParcialPct: 'Condenação parcial (%)', pesoBrutoKg: 'Peso bruto (kg)',
   valorPorAve: 'Valor por ave (R$)', precoKgBonif: 'Preço por kg c/ bonif. (R$)', trocaCama: 'Troca de cama', observacoes: 'Observações',
 };

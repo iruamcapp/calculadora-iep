@@ -28,7 +28,7 @@ Leitura de texto (Tesseract.js, português) em 2 prints reais: leu certo datas, 
    - Campos não lidos: em branco, com "Não consegui ler, confira no acerto".
    - Campos que a conferência das contas apontou: borda amarela e "Confira este número".
    - Botões: **"Salvar e ir para o próximo"**, **"Pular este acerto"**, **"Parar a importação"**.
-   - Lote já existente no aviário: a mesma pergunta de hoje ("Já existe o lote 19… Substituir?").
+   - Lote já existente no aviário: a mesma pergunta de hoje ("Já existe o lote 7… Substituir?").
 5. **Fim**: resumo "18 lotes salvos, 2 pulados" com os nomes dos arquivos pulados (para lançar à mão ou tentar de novo).
 - Os acertos são conferidos em ordem de número de lote. Os arquivos **não ficam guardados** no app (só os números), por espaço e privacidade.
 
@@ -50,7 +50,7 @@ Rótulos do acerto → campo do formulário:
 | Procedência (fim: COBB/ROSS/HUBBARD) / Sexo | Linhagem / Sexo |
 | Conversão alim. Ajustada, Mortalidade Ajustada %, Condenação total % e parcial %, Peso bruto, Valor por ave entregue, Preço por KG c/ bonif., Troca cama | "Mais detalhes" |
 
-Leitura tolerante: números no jeito brasileiro (com espaço perdido no meio, como "91.856, 62"), letras parecidas com números (O→0, l→1), pontilhados e lixo entre rótulo e número, nome da linhagem com uma letra trocada.
+Leitura tolerante: números no jeito brasileiro (com espaço perdido no meio, como "70.250, 40"), letras parecidas com números (O→0, l→1), pontilhados e lixo entre rótulo e número, nome da linhagem com uma letra trocada.
 
 ## Conferência das contas (o que vira "Confira este número")
 

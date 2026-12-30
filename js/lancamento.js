@@ -27,7 +27,7 @@ export function idadeSugerida(r) {
   return Number.isFinite(dias) && dias > 0 ? String(dias) : '';
 }
 
-/** Lê "R$ 64.633,75", " 530 ", "37.816". */
+/** Lê "R$ 65.432,10", " 530 ", "37.500". */
 export const lerValor = (texto) => lerNumero(String(texto ?? '').replace(/R\$/gi, ''));
 
 const positivo = (n) => Number.isFinite(n) && n > 0;
@@ -63,7 +63,7 @@ export function validarRascunho(r) {
   exigirPositivo('pesoDigitos', n.pesoMedio);
   exigirPositivo('racaoKg', n.racaoKg);
   exigirPositivo('idade', n.idade);
-  if (!vazio('valorRecebido') && !Number.isFinite(n.valorRecebido)) erro('valorRecebido', 'Digite o valor em reais (ex.: 64.633,75).');
+  if (!vazio('valorRecebido') && !Number.isFinite(n.valorRecebido)) erro('valorRecebido', 'Digite o valor em reais (ex.: 65.432,10).');
 
   for (const campo of EXTRAS_NUMERICOS) {
     if (String(r[campo] ?? '').trim() && !Number.isFinite(lerValor(r[campo]))) erro(campo, 'Digite só números aqui, ou deixe em branco.');
@@ -71,10 +71,39 @@ export function validarRascunho(r) {
   return erros;
 }
 
-/** Avisos de conferência: não impedem salvar. */
-export function avisosRascunho(r) {
-  const avisos = [];
+const mediaDe = (nums) => nums.reduce((a, b) => a + b, 0) / nums.length;
+
+const GRANDES = [['pintos', 'pintos', 'Pintos alojados'], ['entregues', 'entregues', 'Frangos entregues'],
+  ['racaoKg', 'racaoKg', 'Ração consumida'], ['valorRecebido', 'valorRecebido', 'Valor recebido']];
+
+/** Números 10 vezes maiores ou menores que a média dos lotes já lançados (quase sempre erro de digitação). */
+export function numerosForaDoNormal(r, lotes) {
   const n = numerosDoRascunho(r);
+  return GRANDES.flatMap(([campo, chave, nome]) => {
+    const nums = lotes.map((l) => l[chave]).filter(positivo);
+    if (!nums.length || !positivo(n[campo])) return [];
+    const media = mediaDe(nums);
+    if (n[campo] < media * 10 && n[campo] > media / 10) return [];
+    return [`${nome}: ${n[campo].toLocaleString('pt-BR')} está muito longe da sua média (${Math.round(media).toLocaleString('pt-BR')}).`];
+  });
+}
+
+/** Avisos de conferência: não impedem salvar. `lotes`: os já lançados, para comparar. */
+export function avisosRascunho(r, lotes = []) {
+  const avisos = numerosForaDoNormal(r, lotes);
+  const n = numerosDoRascunho(r);
+  const contaCompleta = [n.pintos, n.entregues, n.pesoMedio, n.racaoKg, n.idade].every(positivo);
+  const aurora = lerValor(r.iepAurora);
+  if (contaCompleta && positivo(aurora)) {
+    // O índice da Aurora fica de 6 a 13 pontos acima da conta do app (24 lotes reais).
+    const app = indicadores({ ...n, extras: {} }).iepApp;
+    if (Math.abs(aurora - app - 10) > 15) avisos.push('O índice da Aurora não combina com os outros números. Confira ração, peso e aves.');
+  }
+  if (contaCompleta && lotes.length >= 3) {
+    const media = mediaDe(lotes.map((l) => l.racaoKg / (l.pesoMedio * l.entregues)));
+    const ca = n.racaoKg / (n.pesoMedio * n.entregues);
+    if (Math.abs(ca / media - 1) > 0.08) avisos.push(`Conversão bem diferente da sua média (${media.toFixed(3).replace('.', ',')}). Confira a ração e o peso.`);
+  }
   if (positivo(n.pintos) && positivo(n.entregues) && n.entregues > n.pintos) avisos.push('Frangos entregues é maior que pintos alojados. Confira os números.');
   if (diasEntre(r.dataAlojamento, r.dataCarregamento) < 0) avisos.push('A data de carregamento está antes do alojamento. Confira as datas.');
   if (positivo(n.pesoMedio) && (n.pesoMedio < 1.5 || n.pesoMedio > 4.5)) avisos.push('Peso médio fora do comum (entre 1,5 e 4,5 kg). Confira.');
@@ -147,4 +176,19 @@ export function previaRascunho(r) {
   if (![n.pintos, n.entregues, n.pesoMedio, n.racaoKg, n.idade].every(positivo)) return null;
   const aurora = lerValor(r.iepAurora);
   return indicadores({ ...n, extras: { iepAurora: Number.isFinite(aurora) ? aurora : null } });
+}
+
+/** Aproveita o que dá para ler de um lote guardado com defeito, para o produtor corrigir e salvar. */
+export function rascunhoDeDefeituoso(bruto, aviarios) {
+  const b = bruto && typeof bruto === 'object' ? bruto : {};
+  const extras = b.extras && typeof b.extras === 'object' ? b.extras : {};
+  const num = (v) => (Number.isFinite(v) ? v : null);
+  const data = (v) => (ehData(v) ? v : '');
+  const r = loteParaRascunho({
+    aviarioId: aviarios.some((a) => a.id === b.aviarioId) ? b.aviarioId : aviarios[0].id,
+    numero: num(b.numero), dataAlojamento: data(b.dataAlojamento), dataCarregamento: data(b.dataCarregamento),
+    pintos: num(b.pintos), entregues: num(b.entregues), pesoMedio: num(b.pesoMedio), racaoKg: num(b.racaoKg),
+    idade: num(b.idade), valorRecebido: num(b.valorRecebido), extras,
+  });
+  return r;
 }

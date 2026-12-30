@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para funcionar sem internet.
 // Ao mudar qualquer arquivo do app, aumente a versão do CACHE para os celulares baixarem a nova versão.
-const CACHE = 'iep-v7';
+const CACHE = 'iep-v8';
 // Ferramentas de leitura de acertos (~11 MB): não entram na instalação; são guardadas na primeira importação.
 const CACHE_LEITOR = 'iep-leitor-v1';
 const LEITOR = /\/js\/vendor\/(tesseract|pdfjs)\//;
@@ -21,6 +21,9 @@ const ARQUIVOS = [
   './js/acerto.js',
   './js/leitor.js',
   './js/armazem.js',
+  './js/andamento.js',
+  './js/ui/andamento.js',
+  './js/ui/copia.js',
   './js/vendor/gsap.min.js',
   './js/ui/comum.js',
   './js/ui/lotes.js',
@@ -35,12 +38,14 @@ const ARQUIVOS = [
 self.addEventListener('install', (e) => {
   // cache: 'reload' busca direto do servidor, para não misturar arquivos novos com antigos do cache HTTP.
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS.map((url) => new Request(url, { cache: 'reload' })))));
-  self.skipWaiting();
 });
+
+// A versão nova espera o produtor tocar em "atualizar".
+self.addEventListener('message', (e) => { if (e.data === 'atualizar') self.skipWaiting(); });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((nomes) => Promise.all(nomes.filter((n) => n !== CACHE && n !== CACHE_LEITOR).map((n) => caches.delete(n)))),
+    caches.keys().then((nomes) => Promise.all(nomes.filter((n) => n.startsWith('iep-') && n !== CACHE && n !== CACHE_LEITOR).map((n) => caches.delete(n)))),
   );
   self.clients.claim();
 });
@@ -54,5 +59,5 @@ self.addEventListener('fetch', (e) => {
     }))));
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
+  e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
 });

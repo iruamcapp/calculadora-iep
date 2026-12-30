@@ -30,7 +30,7 @@ const positivo = (n) => Number.isFinite(n) && n > 0;
 const inteiroPositivo = (n) => Number.isInteger(n) && n > 0;
 const ORIGENS = ['manual', 'calculadora-antiga', 'acerto'];
 
-function ehLoteValido(l) {
+export function ehLoteValido(l) {
   return ehObjeto(l)
     && ['id', 'aviarioId', 'lancadoEm', 'dataAlojamento', 'dataCarregamento'].every((k) => ehTexto(l[k]))
     && ORIGENS.includes(l.origem)
@@ -49,7 +49,22 @@ export function ehEstadoValido(obj) {
     && Array.isArray(obj.lotes) && obj.lotes.every(ehLoteValido)
     && ehObjeto(obj.naoExistem) && Object.values(obj.naoExistem).every((v) => Array.isArray(v) && v.every(inteiroPositivo))
     && validarLimites(obj.limites) === ''
-    && ehObjeto(obj.prefs) && ['aviarioLotes', 'aviarioEstat', 'anoEstat'].every((k) => ehTexto(obj.prefs[k]));
+    && ehObjeto(obj.prefs) && ['aviarioLotes', 'aviarioEstat', 'anoEstat'].every((k) => ehTexto(obj.prefs[k]))
+    && (obj.defeituosos === undefined || Array.isArray(obj.defeituosos))
+    && (obj.aberto === undefined || obj.aberto === null || ehAbertoValido(obj.aberto));
+}
+
+const ehAbertoValido = (a) => ehObjeto(a) && ehTexto(a.aviarioId) && ehTexto(a.dataAlojamento)
+  && positivo(a.pintos) && ehObjeto(a.mortes);
+
+/** Separa os lotes com defeito (guardados à parte, sem apagar) para os outros continuarem aparecendo. */
+export function separarDefeituosos(obj) {
+  if (!ehObjeto(obj) || !Array.isArray(obj.lotes)) return obj;
+  // Lote em andamento estragado também vai para o lado, sem levar a lista junto.
+  if (obj.aberto && !ehAbertoValido(obj.aberto)) obj = { ...obj, aberto: null, abertoComDefeito: obj.aberto };
+  const ruins = obj.lotes.filter((l) => !ehLoteValido(l));
+  if (!ruins.length) return obj;
+  return { ...obj, lotes: obj.lotes.filter(ehLoteValido), defeituosos: [...(obj.defeituosos ?? []), ...ruins] };
 }
 
 // ---------- Versão 1 (calculadora antiga): só para reconhecer e migrar ----------
@@ -100,21 +115,38 @@ export function migrarV1(v1) {
   };
 }
 
-export function carregar(storage) {
+/** Guarda uma cópia do que não deu para ler, sem escrever por cima de uma cópia antiga. */
+function guardarCopia(storage, bruto) {
+  try {
+    const base = `${CHAVE}-recuperar`;
+    const antiga = storage.getItem(base);
+    if (antiga === bruto) return true;
+    storage.setItem(antiga ? `${base}-${Date.now()}` : base, bruto);
+    return true;
+  } catch { return false; }
+}
+
+/**
+ * Lê o que está guardado. `problema`: 'ilegivel' quando havia algo que não dá para ler.
+ * `podeGravar` false = não conseguimos guardar cópia do original, então não se pode escrever por cima.
+ */
+export function carregarComAviso(storage) {
   let bruto = null;
   try {
     bruto = storage.getItem(CHAVE);
-    const dados = JSON.parse(bruto);
-    if (ehEstadoValido(dados)) return dados;
-    if (ehEstadoV1Valido(dados)) return migrarV1(dados);
+    const dados = separarDefeituosos(JSON.parse(bruto));
+    if (ehEstadoValido(dados)) return { estado: dados, problema: null, podeGravar: true };
+    if (ehEstadoV1Valido(dados)) return { estado: migrarV1(dados), problema: null, podeGravar: true };
   } catch { /* armazenamento bloqueado ou corrompido */ }
-  // Havia algo guardado que não dá para ler: guarda uma cópia antes de recomeçar, para não perder de vez.
-  if (bruto) { try { storage.setItem(`${CHAVE}-recuperar`, bruto); } catch { /* sem espaço */ } }
-  return estadoInicial();
+  if (!bruto) return { estado: estadoInicial(), problema: null, podeGravar: true };
+  return { estado: estadoInicial(), problema: 'ilegivel', podeGravar: guardarCopia(storage, bruto) };
 }
 
+export const carregar = (storage) => carregarComAviso(storage).estado;
+
+/** Devolve false quando não conseguiu gravar (sem espaço ou bloqueado). */
 export function salvar(storage, estado) {
-  try { storage.setItem(CHAVE, JSON.stringify(estado)); } catch { /* sem espaço ou bloqueado */ }
+  try { storage.setItem(CHAVE, JSON.stringify(estado)); return true; } catch { return false; }
 }
 
 // ---------- Aviários ----------
@@ -129,7 +161,10 @@ export function renomearAviario(estado, id, nome) {
 export function excluirAviario(estado, id) {
   const restantes = estado.aviarios.filter((a) => a.id !== id);
   // Ao excluir o último aviário: recomeça com "Aviário 1", mantendo os limites escolhidos.
-  if (restantes.length === 0) return { ...estadoInicial(), limites: estado.limites };
+  if (restantes.length === 0) {
+    const { defeituosos, ultimoBackup } = estado;
+    return { ...estadoInicial(), limites: estado.limites, ...(defeituosos && { defeituosos }), ...(ultimoBackup && { ultimoBackup }) };
+  }
   const { [id]: _removido, ...naoExistem } = estado.naoExistem;
   const semEle = (v) => (v === id ? 'todos' : v);
   return {
@@ -137,6 +172,7 @@ export function excluirAviario(estado, id) {
     aviarios: restantes,
     lotes: estado.lotes.filter((l) => l.aviarioId !== id),
     naoExistem,
+    ...(estado.aberto?.aviarioId === id ? { aberto: null } : {}),
     prefs: { ...estado.prefs, aviarioLotes: semEle(estado.prefs.aviarioLotes), aviarioEstat: semEle(estado.prefs.aviarioEstat) },
   };
 }
@@ -144,8 +180,15 @@ export function excluirAviario(estado, id) {
 // ---------- Lotes ----------
 /** Insere ou substitui pelo id. Se o número estava marcado "não existe", tira a marca. */
 export function salvarLote(estado, lote) {
-  const existe = estado.lotes.some((l) => l.id === lote.id);
-  const lotes = existe ? estado.lotes.map((l) => (l.id === lote.id ? lote : l)) : [...estado.lotes, lote];
+  const antigo = estado.lotes.find((l) => l.id === lote.id);
+  // Editar não apaga a marca de "veio do acerto" nem o que foi anotado durante o lote.
+  const novo = antigo ? {
+    ...lote,
+    ...(antigo.origem === 'acerto' ? { origem: 'acerto' } : {}),
+    ...(antigo.anotado && !lote.anotado ? { anotado: antigo.anotado } : {}),
+    ...(antigo.aviarioAcerto && !lote.aviarioAcerto ? { aviarioAcerto: antigo.aviarioAcerto } : {}),
+  } : lote;
+  const lotes = antigo ? estado.lotes.map((l) => (l.id === lote.id ? novo : l)) : [...estado.lotes, novo];
   const marcados = estado.naoExistem[lote.aviarioId];
   const naoExistem = marcados?.includes(lote.numero)
     ? { ...estado.naoExistem, [lote.aviarioId]: marcados.filter((n) => n !== lote.numero) }

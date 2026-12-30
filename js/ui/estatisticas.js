@@ -6,7 +6,6 @@ import { carregarGsap, criarGrafico, reduzMovimento } from './grafico.js';
 import {
   filtrar, anosDisponiveis, resumo, porAno, serie, ranking, comparar, MEDIDAS, anoDoLote,
 } from '../estatisticas.js';
-import { indicadores } from '../lancamento.js';
 import { formatar } from '../numeros.js';
 
 const FMT = {
@@ -130,7 +129,7 @@ export async function desenhar(container, app) {
     const tiles = [
       ['totalRecebido', `Recebido no período (${r.n} lotes)`, (v) => `R$ ${formatar(v, 0)}`, true],
       ['mediaRecebido', 'Média por lote', (v) => `R$ ${formatar(v, 0)}`],
-      ['iepMedio', 'IEP médio', (v) => formatar(v, 0)],
+      ['iepMedio', 'IEP médio (Aurora)', (v) => formatar(v, 0)],
       ['caMedia', 'Conversão média', (v) => formatar(v, 3)],
       ['mortalidadeMedia', 'Mortalidade média', (v) => `${formatar(v, 2)} %`],
     ];
@@ -168,8 +167,8 @@ export async function desenhar(container, app) {
       return { v: p.valor, rot: `L${p.lote.numero ?? '?'}`, nome: nomeLote(p.lote), cls, palavra: cls || (i === pontos.length - 1 ? 'último' : '') };
     }), { ...f, titulo: `${MEDIDAS[medida].rotulo} de cada lote. Melhor: ${f.longo(melhor)}. Pior: ${f.longo(pior)}.` });
     const ml = pontos.find((p) => p.valor === melhor).lote, pl = pontos.find((p) => p.valor === pior).lote;
-    const algumCalculado = medida === 'iep' && pontos.some((p) => indicadores(p.lote).iepCalculado);
-    partes.textoLotes.textContent = `Melhor: ${nomeLote(ml)} (${f.longo(melhor)}). Pior: ${nomeLote(pl)} (${f.longo(pior)}). Média: ${f.longo(mediaV)}.${menor ? ' Aqui, menor é melhor.' : ''}${algumCalculado ? ' Lotes sem o índice da Aurora usam o IEP calculado pelo app.' : ''} Toque numa barra ou ponto para ver o lote.`;
+    const algumFora = medida === 'iep' && lotes.length > pontos.length;
+    partes.textoLotes.textContent = `Melhor: ${nomeLote(ml)} (${f.longo(melhor)}). Pior: ${nomeLote(pl)} (${f.longo(pior)}). Média: ${f.longo(mediaV)}.${menor ? ' Aqui, menor é melhor.' : ''}${algumFora ? ' Lotes sem o índice da Aurora ficam de fora.' : ''} Toque numa barra ou ponto para ver o lote.`;
   }
 
   function desenharAnos(lotes, mostrar) {
@@ -203,7 +202,7 @@ export async function desenhar(container, app) {
     const lis = partes.ranking;
     const antes = new Map([...lis.children].map((li) => [li.dataset.id, li.getBoundingClientRect().top]));
     const max = lista.length ? valor(lista[0]) : 1;
-    function valor(l) { return ordem === 'valor' ? l.valorRecebido : indicadores(l).iep; }
+    function valor(l) { return ordem === 'valor' ? l.valorRecebido : l.extras.iepAurora; }
     const vistos = new Set();
     lista.forEach((l, i) => {
       vistos.add(l.id);
@@ -211,14 +210,13 @@ export async function desenhar(container, app) {
       if (!li) { li = el('li', { 'data-id': l.id }, el('i', { class: 'fundo' }), el('span'), el('b')); }
       const pos = i === 0 ? 'melhor' : i === lista.length - 1 ? 'pior' : '';
       li.className = pos;
-      const calc = ordem === 'iep' && indicadores(l).iepCalculado;
-      li.querySelector('span').replaceChildren(...[`${nomeLote(l)} · ${anoDoLote(l)}`, pos && el('em', {}, pos), calc && el('small', {}, ' IEP do app')].filter(Boolean));
+      li.querySelector('span').replaceChildren(...[`${nomeLote(l)} · ${anoDoLote(l)}`, pos && el('em', {}, pos)].filter(Boolean));
       li.querySelector('b').textContent = f.longo(valor(l));
       lis.append(li);
       gsap.to(li.querySelector('.fundo'), { scaleX: Math.max(0.05, valor(l) / max), duration: reduz ? 0 : 0.3, overwrite: true });
     });
     [...lis.children].forEach((li) => { if (!vistos.has(li.dataset.id)) li.remove(); });
-    if (!lista.length) lis.replaceChildren(el('li', { class: 'vazio' }, 'Nenhum lote com valor recebido neste filtro.'));
+    if (!lista.length) lis.replaceChildren(el('li', { class: 'vazio' }, ordem === 'valor' ? 'Nenhum lote com valor recebido neste filtro.' : 'Nenhum lote com o índice da Aurora neste filtro.'));
     if (reduz) return;
     [...lis.children].forEach((li) => {
       const antigo = antes.get(li.dataset.id);
@@ -229,7 +227,7 @@ export async function desenhar(container, app) {
   }
 
   function desenharComparacao(lotes) {
-    const ordenados = serie(lotes, 'iep').map((p) => p.lote); // do mais antigo ao mais novo
+    const ordenados = serie(lotes, 'pesoMedio').map((p) => p.lote); // do mais antigo ao mais novo
     const ids = ordenados.map((l) => l.id);
     if (!ids.includes(escolhaA)) escolhaA = ids.at(-2);
     if (!ids.includes(escolhaB)) escolhaB = ids.at(-1);

@@ -1,5 +1,5 @@
 // Contas das estatísticas: resumo, ano a ano, ranking, comparação e lotes faltando na sequência.
-// O IEP usado é o da Aurora quando o lote tem; senão, a conta do app (ver indicadores()).
+// O IEP das estatísticas é só o da Aurora; lote sem ele fica fora das médias e do ranking de IEP.
 import { indicadores } from './lancamento.js';
 
 export const MEDIDAS = {
@@ -25,6 +25,8 @@ export function valorDe(lote, medida) {
     case 'valor': return lote.valorRecebido;
     case 'pesoMedio': return lote.pesoMedio;
     case 'idade': return lote.idade;
+    // Só o IEP oficial (o da Aurora): o calculado pelo app é estimativa e não se mistura.
+    case 'iep': return lote.extras?.iepAurora ?? null;
     default: return indicadores(lote)[medida];
   }
 }

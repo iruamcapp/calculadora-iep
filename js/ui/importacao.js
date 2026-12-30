@@ -6,6 +6,7 @@ import { desenharFormulario } from './formulario-lote.js';
 import { lerAcerto, conferirAcerto, juntarLeituras } from '../acerto.js';
 import { rascunhoVazio } from '../lancamento.js';
 import { guardar, lerGuardado, apagarGuardado } from '../armazem.js';
+import { oferecerCopia } from './copia.js';
 
 const CHAVE = 'importacao';
 
@@ -17,11 +18,16 @@ export const importacaoEmAndamento = () => imp !== null;
 /** A importação está aberta na tela (e não guardada para depois, com o gesto de voltar). */
 export const importacaoVisivel = () => imp !== null && !imp.pausada;
 export function pausarImportacao() { if (imp) imp.pausada = true; }
-export function continuarImportacao() { if (imp) imp.pausada = false; }
+export function continuarImportacao() {
+  if (!imp) return;
+  imp.pausada = false;
+  // O app fechou no meio da leitura: só volta a ler quando o produtor manda.
+  if (imp.interrompida) { imp.interrompida = false; lerTudo(); }
+}
 /** Para o aviso na lista de lotes: quantos faltam conferir, ou se ainda está lendo. */
 export function resumoImportacao() {
   if (!imp) return null;
-  return { fase: imp.fase, faltam: imp.itens.filter((x) => x.situacao === 'lido').length, lendo: imp.lendo, total: imp.arquivos.length };
+  return { interrompida: imp.interrompida, fase: imp.fase, faltam: imp.itens.filter((x) => x.situacao === 'lido').length, lendo: imp.lendo, total: imp.arquivos.length };
 }
 export function descartarImportacao() { terminar(false); }
 
@@ -48,12 +54,13 @@ export async function restaurarImportacao(aplicativo) {
     arquivos: g.arquivos.map((a) => (a.dados ? new File([a.dados], a.nome, { type: a.tipo }) : { name: a.nome, type: a.tipo })),
     itens: g.itens.map((x) => ({ ...x, imagemURL: x.imagem ? URL.createObjectURL(x.imagem) : undefined })),
   };
-  if (imp.fase === 'lendo') lerTudo();
+  // Não tenta ler sozinho de novo (pode ter sido a própria leitura que fechou o app): pergunta antes.
+  if (imp.fase === 'lendo') { imp.interrompida = true; imp.pausada = true; }
   return true;
 }
 
 // Enquanto lê, pergunta antes de sair ou atualizar a página (o acerto que estava sendo lido seria lido de novo).
-window.addEventListener('beforeunload', (e) => { if (imp?.fase === 'lendo') { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if (imp?.fase === 'lendo' && !imp.interrompida) { e.preventDefault(); e.returnValue = ''; } });
 
 /** Começa a importação com os arquivos escolhidos. */
 export function iniciarImportacao(arquivos, aplicativo) {
@@ -104,7 +111,7 @@ function montarItem(nome, { texto, texto2, imagem, imagemURL }) {
   if (!lido.ehAcerto) return { nome, imagem, imagemURL, situacao: 'naoEhAcerto' };
   const rascunho = { ...rascunhoVazio(imp.aviarioId), ...lido.campos };
   const suspeitos = [...new Set([...conferirAcerto(lido.campos, lido.impressos), ...(lido.divergentes ?? [])])];
-  return { nome, imagem, imagemURL, rascunho, naoLidos: lido.naoLidos, suspeitos, situacao: 'lido' };
+  return { nome, imagem, imagemURL, rascunho, aviarioLido: lido.impressos.aviario, naoLidos: lido.naoLidos, suspeitos, situacao: 'lido' };
 }
 
 /** Atualiza só a barra e a lista (sem redesenhar a tela inteira a cada passo). */
@@ -205,6 +212,7 @@ function desenharConferencia(container) {
       imagemURL: item.imagemURL,
       naoLidos: item.naoLidos,
       suspeitos: item.suspeitos,
+      aviarioLido: item.aviarioLido,
       aoPular: () => { item.situacao = 'pulado'; proximo(); },
       aoParar: () => { imp.itens.forEach((x) => { if (x.situacao === 'lido') x.situacao = 'pulado'; }); imp.fase = 'fim'; guardarImportacao(); redesenhar(); },
     },
@@ -229,6 +237,6 @@ function desenharFim(container) {
       el('h2', {}, 'Ficaram de fora'),
       el('p', { class: 'dica' }, 'Lance à mão ou importe de novo.'),
       el('ul', { class: 'fila' }, fora.map((x) => el('li', {}, el('span', {}, x.nome), el('span', { class: 'espera' }, motivo[x.situacao] ?? ''))))) : null,
-    el('button', { type: 'button', class: 'primario largo', onclick: terminar }, 'Ver os lotes'),
+    el('button', { type: 'button', class: 'primario largo', onclick: () => { const salvos = conta('salvo'); terminar(); if (salvos) oferecerCopia(app); } }, 'Ver os lotes'),
   ].filter(Boolean));
 }

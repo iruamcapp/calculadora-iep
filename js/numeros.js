@@ -30,13 +30,25 @@ export function pesoEmKg(digitos) {
  * Aceita uma vírgula com até `casas` dígitos depois dela (com casas = 0, a vírgula é ignorada).
  */
 export function mascaraMilhar(texto, casas) {
-  const s = String(texto ?? '');
+  let s = String(texto ?? '');
+  // "64633.75" (ponto como vírgula): a máscara nunca deixa 4 dígitos antes de um ponto.
+  if (casas > 0 && /^\d{4,}\.\d{1,2}$/.test(s)) s = s.replace('.', ',');
   const i = casas > 0 ? s.indexOf(',') : -1;
   const inteira = (i < 0 ? s : s.slice(0, i)).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
   const decimal = i < 0 ? null : s.slice(i + 1).replace(/\D/g, '').slice(0, casas);
   if (!inteira && decimal == null) return '';
   const agrupada = (inteira || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return decimal == null ? agrupada : `${agrupada},${decimal}`;
+}
+
+/**
+ * Quem digita ou cola ponto como se fosse vírgula: troca por vírgula antes de formatar,
+ * para "64633.75" não virar 6.463.375.
+ */
+export function converterPontoDigitado(valor, cursor, tipo, dado) {
+  if (tipo === 'insertText' && dado === '.' && valor[cursor - 1] === '.') return `${valor.slice(0, cursor - 1)},${valor.slice(cursor)}`;
+  if ((tipo === 'insertFromPaste' || tipo === 'insertReplacementText') && !valor.includes(',')) return valor.replace(/\.(\d{1,2})\s*$/, ',$1');
+  return valor;
 }
 
 /** Posição do cursor logo depois do n-ésimo dígito/vírgula do texto (para o cursor não pular ao formatar). */

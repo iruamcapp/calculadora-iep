@@ -54,7 +54,7 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
   const reduz = reduzMovimento();
   const T = (s) => (reduz ? 0 : s);
   const MIN_POR_ITEM = 30; // área de toque de cada lote; com muitos lotes o gráfico rola para o lado
-  const esq = 34, topo = 36, base = 22, alt = A - topo - base;
+  const esq = 46, topo = 36, base = 22, alt = A - topo - base;
   let L = 340;
   const rolagem = document.createElement('div');
   rolagem.className = 'grafico-rolagem';
@@ -67,7 +67,11 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
   const bolha = no('g', { class: 'bolha', opacity: 0 });
   const bolhaFundo = no('rect', { rx: 6, height: 22 }), bolhaTexto = no('text', { 'text-anchor': 'middle' });
   bolha.append(bolhaFundo, bolhaTexto);
-  svg.append(grade, gBarras, gLinha, media, gRotulos, bolha, gAlvos);
+  // Os números da esquerda ficam numa faixa própria, que acompanha quando o gráfico rola para o lado.
+  const eixo = no('g', { class: 'grade eixo' });
+  const eixoFundo = no('rect', { x: 0, y: 0, width: esq - 2, height: A - base });
+  svg.append(grade, gBarras, gLinha, media, gRotulos, eixo, bolha, gAlvos);
+  rolagem.addEventListener('scroll', () => eixo.setAttribute('transform', `translate(${rolagem.scrollLeft} 0)`), { passive: true });
   rolagem.append(svg);
   alvo.replaceChildren(rolagem);
 
@@ -114,7 +118,7 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
     caminho.setAttribute('d', d);
     const ym = yDe(escala.media);
     media.setAttribute('y1', ym); media.setAttribute('y2', ym);
-    grade.querySelectorAll('[data-v]').forEach((n) => {
+    svg.querySelectorAll('.grade [data-v]').forEach((n) => {
       const y = yDe(Number(n.dataset.v));
       if (n.tagName === 'line') { n.setAttribute('y1', y); n.setAttribute('y2', y); } else n.setAttribute('y', y + 3);
     });
@@ -183,8 +187,10 @@ export function criarGrafico(alvo, gsap, { A = 210 } = {}) {
       const mediaV = vals.reduce((a, b) => a + b, 0) / vals.length;
 
       grade.replaceChildren();
+      eixo.replaceChildren(eixoFundo);
       [nova.lo, (nova.lo + nova.hi) / 2, nova.hi].forEach((v) => {
-        grade.append(no('line', { x1: esq, x2: L, 'data-v': v }), no('text', { x: esq - 4, 'text-anchor': 'end', 'data-v': v }, op.eixo(v)));
+        grade.append(no('line', { x1: esq, x2: L, 'data-v': v }));
+        eixo.append(no('text', { x: esq - 5, 'text-anchor': 'end', 'data-v': v }, op.eixo(v)));
       });
 
       itens.forEach((it, i) => {

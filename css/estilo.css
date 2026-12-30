@@ -2,7 +2,7 @@
   --bg: #f4f6f3;
   --card: #ffffff;
   --text: #1c2420;
-  --muted: #5d6b63;
+  --muted: #3f4c45;
   --line: #d9e0db;
   --accent: #1f6f43;
   --accent-text: #ffffff;
@@ -18,7 +18,7 @@
     --bg: #121614;
     --card: #1b211e;
     --text: #e6ece8;
-    --muted: #9aa8a0;
+    --muted: #b6c3bb;
     --line: #2e3833;
     --accent: #4fb57d;
     --accent-text: #0d1a12;
@@ -64,7 +64,7 @@ h2 { font-size: 1.05rem; margin: 0 0 12px; }
 .campo:last-child { margin-bottom: 0; }
 label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 4px; }
 .opcional { color: var(--muted); font-weight: 400; }
-.dica { color: var(--muted); font-size: .82rem; margin: 4px 0 0; }
+.dica { color: var(--muted); font-size: .9rem; margin: 4px 0 0; }
 .erro { color: var(--erro); font-size: .88rem; margin: 4px 0 0; }
 .erro:empty { display: none; }
 
@@ -197,15 +197,16 @@ button:active { transform: scale(0.97); }
 .lote summary { list-style: none; display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; cursor: pointer; }
 .lote summary::-webkit-details-marker { display: none; }
 .lote .num { font-size: 1.9rem; font-weight: 800; line-height: 1; text-align: center; color: var(--accent); }
-.lote .num small { display: block; font-size: .68rem; font-weight: 600; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
-.lote .meio span { display: block; color: var(--muted); font-size: .85rem; }
+.lote .num small { display: block; font-size: .75rem; font-weight: 600; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.lote .meio span { display: block; color: var(--muted); font-size: .9rem; }
 .lote .meio b { font-size: 1.08rem; }
 .lote .dir { text-align: right; }
 .lote .dir b { display: block; font-size: 1.35rem; line-height: 1.1; }
 .lote.incompleto .meio b { color: var(--alerta); font-size: .92rem; font-weight: 600; }
 .lote .corpo { padding: 0 16px 16px; }
 .lote .corpo .dica { margin: 0 0 12px; }
-.marca { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; max-width: 90px; }
+.marca { display: block; font-size: .8rem; font-weight: 600; margin-top: 2px; max-width: 100px; margin-left: auto; }
+.marca:not([class*="n-"]) { color: var(--muted); }
 
 /* ---------- Formulário de lote ---------- */
 .previa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -248,7 +249,8 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-c
 .grafico .ponto { fill: var(--card); stroke: var(--muted); stroke-width: 2; }
 .grafico .ponto.melhor, .grafico .ponto.pior { stroke: var(--card); }
 .grafico .grade line { stroke: var(--g-grade); stroke-width: 1; }
-.grafico .grade text { fill: var(--muted); font-size: 10px; }
+.grafico .grade text { fill: var(--muted); font-size: 11px; }
+.grafico .eixo rect { fill: var(--card); }
 .grafico .media { stroke: var(--text); stroke-dasharray: 4 4; stroke-width: 1.2; }
 .grafico text { fill: var(--muted); font-size: 11px; font-family: inherit; }
 .grafico text.valor { fill: var(--text); font-weight: 700; }
@@ -305,7 +307,7 @@ table.anos .and { color: var(--muted); font-size: .75rem; display: block; font-w
 /* ---------- Tela deitada: computador (16:9) e celular virado ----------
    Abas numa faixa à esquerda, conteúdo largo em colunas. Ao virar o celular, a tela se reorganiza sozinha. */
 @media (orientation: landscape) and (min-width: 700px) {
-  :root { --trilho: calc(92px + env(safe-area-inset-left)); }
+  :root { --trilho: calc(104px + env(safe-area-inset-left)); }
   body { padding-left: var(--trilho); }
   main { max-width: 1320px; padding: 20px 28px 32px; }
   .abas {
@@ -315,7 +317,7 @@ table.anos .and { color: var(--muted); font-size: .75rem; display: block; font-w
     padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
     overflow-y: auto;
   }
-  .abas button { height: 72px; }
+  .abas button { height: 72px; font-size: .72rem; padding: 6px 2px; }
   #aviso { bottom: 24px; left: calc(50% + var(--trilho) / 2); }
 
   .lotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
@@ -374,4 +376,41 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); 
   .com-acerto .col-lateral { position: static; }
   .com-acerto .ver-acerto { position: sticky; top: 16px; margin-bottom: 0; }
   .com-acerto .ver-acerto img { max-height: calc(100vh - 120px); object-fit: contain; }
+}
+
+/* ---------- Avisos do app ---------- */
+.n-acima { color: var(--bom); }
+.n-na { color: var(--muted); }
+.n-abaixo { color: var(--alerta); }
+#falha { position: sticky; top: 0; z-index: 20; background: #b3261e; color: #fff; font-weight: 700; padding: 12px 16px; text-align: center; }
+#nova-versao { display: block; width: calc(100% - 32px); max-width: 520px; margin: 12px auto 0; background: var(--destaque); border-color: var(--accent); }
+#nova-versao[hidden] { display: none; }
+.oferta-copia { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(var(--abas-altura) + 12px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - 24px)); background: var(--card); border: 2px solid var(--accent); border-radius: 14px; padding: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
+.oferta-copia p { margin: 0 0 10px; }
+
+/* ---------- Backup e lote em andamento ---------- */
+.backup-linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; font-size: .95rem; color: var(--muted); }
+.backup-linha button { min-height: 44px; }
+.backup-linha.atrasado { color: var(--erro); font-weight: 700; }
+.iniciar-lote { margin-bottom: 16px; }
+.andamento { border-left: 4px solid var(--accent); }
+.andamento h2 { margin-bottom: 4px; }
+.andamento .mortes strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.andamento .mortes { margin: 10px 0 4px; }
+.andamento .largo { margin: 10px 0; }
+.pendente { color: var(--alerta); font-weight: 700; margin: 0 0 8px; }
+.card > button.largo + button.largo { margin-top: 10px; }
+.dias { list-style: none; padding: 0; margin: 12px 0; }
+.dias li { display: grid; grid-template-columns: 1fr 130px; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.dias label { margin: 0; font-size: 1rem; }
+.salvar-fixo { position: sticky; bottom: calc(var(--abas-altura) + 8px + env(safe-area-inset-bottom)); }
+.conflito { border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; padding: 8px 12px; }
+.opcao { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; padding: 8px 0; min-height: 44px; }
+.opcao input { width: 22px; min-height: 22px; }
+.opcao span span { display: block; }
+@media (orientation: landscape) and (min-width: 700px) {
+  .oferta-copia { bottom: 24px; left: calc(50% + var(--trilho) / 2); }
+  .salvar-fixo { bottom: 12px; }
+  .andamento, .backup-linha, .iniciar-lote { max-width: 520px; }
 }
