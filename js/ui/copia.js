@@ -1,12 +1,12 @@
 // Cópia de segurança pelo "compartilhar" do celular (o produtor escolhe o Drive). Sem login em lugar nenhum.
 import { el } from './comum.js';
-import { exportarBackup, nomeArquivoBackup } from '../backup.js';
+import { exportarBackup, NOME_BACKUP } from '../backup.js';
 
 const marcarFeito = (app) => app.alterar((e) => ({ ...e, ultimoBackup: new Date().toISOString() }), app.aba === 'lotes' || app.aba === 'configuracoes');
 
 export function salvarArquivo(app) {
   const url = URL.createObjectURL(new Blob([exportarBackup(app.estado)], { type: 'text/plain' }));
-  const a = el('a', { href: url, download: nomeArquivoBackup(new Date()) });
+  const a = el('a', { href: url, download: NOME_BACKUP });
   document.body.append(a);
   a.click();
   a.remove();
@@ -16,10 +16,10 @@ export function salvarArquivo(app) {
 }
 
 export async function mandarCopia(app) {
-  const arquivo = new File([exportarBackup(app.estado)], nomeArquivoBackup(new Date()), { type: 'text/plain' });
+  const arquivo = new File([exportarBackup(app.estado)], NOME_BACKUP, { type: 'text/plain' });
   if (!navigator.canShare?.({ files: [arquivo] })) { salvarArquivo(app); return; }
   try {
-    await navigator.share({ files: [arquivo], title: 'Cópia do Porteira' });
+    await navigator.share({ files: [arquivo], title: 'Porteira backup' });
   } catch (e) {
     if (e.name !== 'AbortError') salvarArquivo(app); // desistiu: não conta como feito
     return;
@@ -31,7 +31,7 @@ export async function mandarCopia(app) {
 export function oferecerCopia(app) {
   document.querySelector('.oferta-copia')?.remove();
   const caixa = el('div', { class: 'oferta-copia', role: 'dialog', 'aria-label': 'Cópia de segurança' },
-    el('p', {}, el('strong', {}, 'Mandar cópia pro Drive?')),
+    el('p', {}, el('strong', {}, 'Mandar cópia pro Drive?'), ' Salve na pasta "Porteira backup".'),
     el('div', { class: 'botoes' },
       el('button', { type: 'button', onclick: () => caixa.remove() }, 'Agora não'),
       el('button', { type: 'button', class: 'primario', onclick: () => { caixa.remove(); mandarCopia(app); } }, 'Mandar cópia')));

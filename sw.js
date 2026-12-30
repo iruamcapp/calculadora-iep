@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para funcionar sem internet.
 // Ao mudar qualquer arquivo do app, aumente a versão do CACHE para os celulares baixarem a nova versão.
-const CACHE = 'iep-v8';
+const CACHE = 'iep-v9';
 // Ferramentas de leitura de acertos (~11 MB): não entram na instalação; são guardadas na primeira importação.
 const CACHE_LEITOR = 'iep-leitor-v1';
 const LEITOR = /\/js\/vendor\/(tesseract|pdfjs)\//;
@@ -22,6 +22,12 @@ const ARQUIVOS = [
   './js/leitor.js',
   './js/armazem.js',
   './js/andamento.js',
+  './js/silo.js',
+  './js/racao.js',
+  './js/tabelas.js',
+  './js/ui/silos.js',
+  './js/ui/desenho-silo.js',
+  './js/ui/hoje.js',
   './js/ui/andamento.js',
   './js/ui/copia.js',
   './js/vendor/gsap.min.js',

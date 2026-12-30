@@ -6,7 +6,7 @@ import { mandarCopia, salvarArquivo } from './copia.js';
 
 export function desenhar(container, app) {
   container.replaceChildren(
-    el('h1', {}, 'Configurações'),
+    el('h1', {}, 'Ajustes'),
     el('div', { class: 'painel' }, secaoAviarios(app), secaoBackup(app)),
   );
 }
@@ -105,7 +105,7 @@ function secaoBackup(app) {
 
   return el('section', { class: 'card' },
     el('h2', {}, 'Cópia de segurança'),
-    el('p', { class: 'dica', style: 'margin:0 0 12px' }, 'Os dados ficam neste celular. Mande uma cópia para o Drive de vez em quando. Trazer uma cópia junta com o que já está aqui, sem apagar.'),
+    el('p', { class: 'dica', style: 'margin:0 0 12px' }, 'Os dados ficam neste celular. Mande uma cópia para o Drive de vez em quando. Salve sempre na mesma pasta do Drive: "Porteira backup". Trazer uma cópia junta com o que já está aqui, sem apagar.'),
     el('button', { type: 'button', class: 'primario largo', onclick: () => mandarCopia(app) }, 'Mandar cópia pro Drive'),
     el('div', { class: 'botoes', style: 'margin-top:10px' },
       el('button', { type: 'button', onclick: () => salvarArquivo(app) }, 'Salvar no celular'),

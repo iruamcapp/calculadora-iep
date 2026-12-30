@@ -6,7 +6,7 @@ import {
   resumoImportacao, descartarImportacao,
 } from './importacao.js';
 import { rascunhoVazio, loteParaRascunho, indicadores, rascunhoDeDefeituoso } from '../lancamento.js';
-import { cartaoAndamento, desenharAndamento, telaAndamento, fecharTelaAndamento } from './andamento.js';
+import { cartaoAndamento, desenharAndamento, telaAndamento, fecharTelaAndamento, abrirTelaAndamento } from './andamento.js';
 import { mandarCopia } from './copia.js';
 import { diasDesde } from '../backup.js';
 import { listarLotes, excluirLote, marcarNaoExiste, proximoNumero } from '../estado.js';
@@ -25,7 +25,7 @@ const reaisCurto = (n) => `R$ ${formatar(n, 0)}`;
 export function subtela() {
   if (importacaoVisivel()) return 'importacao';
   if (formulario) return 'formulario';
-  return telaAndamento() ? 'andamento' : 'lista';
+  return telaAndamento() ? `and-${telaAndamento()}` : 'lista';
 }
 
 const temDigitado = (r) => ['numero', 'dataAlojamento', 'dataCarregamento', 'pintos', 'entregues', 'pesoDigitos', 'racaoKg', 'valorRecebido'].some((k) => String(r[k] ?? '').trim());
@@ -37,7 +37,8 @@ const temDigitado = (r) => ['numero', 'dataAlojamento', 'dataCarregamento', 'pin
 export function irParaSubtela(destino) {
   if (destino === 'importacao') { continuarImportacao(); return true; }
   if (importacaoVisivel()) pausarImportacao(); // a importação fica guardada; um aviso na lista deixa continuar
-  if (destino === 'formulario' || destino === 'andamento') return true;
+  if (destino === 'formulario') return true;
+  if (destino?.startsWith('and-')) { formulario = null; abrirTelaAndamento(destino.slice(4)); return true; }
   fecharTelaAndamento();
   if (formulario) {
     if (formulario.loteId == null && !temDigitado(formulario.rascunho)) { formulario = null; return true; }
@@ -53,6 +54,7 @@ export function desenhar(container, app, opcoes = {}) {
   const filtro = estado.aviarios.some((a) => a.id === estado.prefs.aviarioLotes) ? estado.prefs.aviarioLotes : 'todos';
   const nomeAviario = (id) => estado.aviarios.find((a) => a.id === id)?.nome ?? '—';
 
+  if (opcoes.tela !== undefined) { if (opcoes.tela) abrirTelaAndamento(opcoes.tela); else fecharTelaAndamento(); }
   if (importacaoVisivel()) { desenharImportacao(container, app); return; }
   if (opcoes.lancar) {
     const aviarioId = opcoes.aviarioId ?? (filtro !== 'todos' ? filtro : estado.aviarios[0].id);
@@ -89,7 +91,7 @@ export function desenhar(container, app, opcoes = {}) {
       lancar: () => {
         const { aberto } = app.estado;
         const r = rascunhoVazio(aberto.aviarioId, proximoNumero(app.estado, aberto.aviarioId));
-        abrirFormulario({ ...r, dataAlojamento: aberto.dataAlojamento, pintos: formatar(aberto.pintos, 0) }, null, { fechaAberto: true });
+        abrirFormulario({ ...r, dataAlojamento: aberto.dataAlojamento, pintos: formatar(aberto.pintos, 0), linhagem: aberto.linhagem ?? '', sexo: aberto.sexo ?? '' }, null, { fechaAberto: true });
       },
     });
     container.append(seletor);

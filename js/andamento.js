@@ -1,12 +1,16 @@
-// Lote em andamento (um por vez): alojamento, aves e mortalidade anotada dia a dia.
+// Lote em andamento (um por vez): alojamento, aves, mortalidade dia a dia, pesagens e ração entregue.
 // As mortes são guardadas pela data ("AAAA-MM-DD"): dia sem número = pendente.
+// Lote começado na metade: `mortesAntes` é o total até a data `antesAte`, num número só.
 import { diasEntre, lerValor } from './lancamento.js';
 import { formatar } from './numeros.js';
+import { pesoIdeal, curva } from './tabelas.js';
 
 const MAX_DIAS = 80;
+export const SEMANAS = [7, 14, 21, 28, 35];
 
-export const iniciarLote = (estado, { aviarioId, dataAlojamento, pintos }) => ({
-  ...estado, aberto: { aviarioId, dataAlojamento, pintos, mortes: estado.aberto?.mortes ?? {} },
+export const iniciarLote = (estado, dados) => ({
+  ...estado,
+  aberto: { ...estado.aberto, ...dados, mortes: estado.aberto?.mortes ?? {} },
 });
 
 export const encerrarAberto = (estado) => ({ ...estado, aberto: null });
@@ -23,12 +27,31 @@ export function registrarMortes(estado, valores) {
   return { ...estado, aberto: { ...estado.aberto, mortes } };
 }
 
+/** `valores`: { 7: gramas, ... }; 0 ou vazio apaga a pesagem da semana. */
+export function registrarPesos(estado, valores, hojeISO) {
+  if (!estado.aberto) return estado;
+  const pesagens = { ...estado.aberto.pesagens };
+  for (const [semana, g] of Object.entries(valores)) {
+    if (!(g > 0)) delete pesagens[semana];
+    else if (pesagens[semana]?.g !== g) pesagens[semana] = { g, data: hojeISO };
+  }
+  return { ...estado, aberto: { ...estado.aberto, pesagens } };
+}
+
+export const registrarEntrega = (estado, entrega) => (estado.aberto
+  ? { ...estado, aberto: { ...estado.aberto, entregas: [...(estado.aberto.entregas ?? []), entrega] } }
+  : estado);
+
+export const apagarEntrega = (estado, id) => (estado.aberto
+  ? { ...estado, aberto: { ...estado.aberto, entregas: (estado.aberto.entregas ?? []).filter((e) => e.id !== id) } }
+  : estado);
+
 const somarDias = (iso, n) => {
   const [a, m, d] = iso.split('-').map(Number);
   return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
 };
 
-export const totalMortes = (aberto) => Object.values(aberto.mortes).reduce((a, b) => a + b, 0);
+export const totalMortes = (aberto) => Object.values(aberto.mortes).reduce((a, b) => a + b, aberto.mortesAntes ?? 0);
 
 export function situacaoAberto(aberto, hojeISO) {
   const passados = diasEntre(aberto.dataAlojamento, hojeISO);
@@ -36,15 +59,78 @@ export function situacaoAberto(aberto, hojeISO) {
   const dias = Array.from({ length: Math.min(dia, MAX_DIAS) }, (_, i) => {
     const data = somarDias(aberto.dataAlojamento, i);
     return { dia: i + 1, data, mortes: aberto.mortes[data] ?? null };
-  });
+  }).filter((d) => !aberto.antesAte || d.data >= aberto.antesAte);
   const mortes = totalMortes(aberto);
-  return { dia, dias, mortes, pct: (mortes / aberto.pintos) * 100, pendentes: dias.filter((d) => d.mortes == null).map((d) => d.data) };
+  return {
+    dia,
+    idade: Math.max(0, dia - 1),
+    dias,
+    mortes,
+    mortesHoje: aberto.mortes[hojeISO] ?? null,
+    vivas: Math.max(0, aberto.pintos - mortes),
+    pct: (mortes / aberto.pintos) * 100,
+    // O dia do total "até hoje" já está contado: não fica pendente.
+    pendentes: dias.filter((d) => d.mortes == null && d.data !== aberto.antesAte).map((d) => d.data),
+  };
+}
+
+/** Semanas já vencidas (idade alcançada) sem peso anotado. */
+export const pesagensPendentes = (aberto, idade) => SEMANAS.filter((s) => idade >= s && !aberto.pesagens?.[s]);
+
+/** Última pesagem (a da semana mais adiantada) com o ideal da linhagem na mesma idade. */
+export function ultimoPeso(aberto) {
+  const semana = [...SEMANAS].reverse().find((s) => aberto.pesagens?.[s]);
+  if (!semana) return null;
+  const { g } = aberto.pesagens[semana];
+  const ideal = pesoIdeal(aberto.linhagem, aberto.sexo, semana);
+  return { semana, g, ideal, pctIdeal: ideal ? (g / ideal) * 100 : null };
+}
+
+/** Peso de hoje calculado a partir da última pesagem, andando pela curva da linhagem. */
+export function pesoHoje(aberto, idade) {
+  const u = ultimoPeso(aberto);
+  if (!u) return null;
+  const { peso } = curva(aberto.linhagem, aberto.sexo);
+  const em = (d) => peso[Math.min(peso.length - 1, d)];
+  return (u.g * em(idade)) / em(u.semana);
+}
+
+export const entreguesKg = (aberto) => (aberto.racaoAntes ?? 0) + (aberto.entregas ?? []).reduce((t, e) => t + e.kg, 0);
+
+/**
+ * Conversão e IEP estimados. Só a partir do dia 21, com peso anotado e os silos lidos.
+ * `sobraKg`: o que os silos têm agora (null = ainda não foram lidos). Sem nenhum fator de ajuste.
+ */
+export function estimativas(aberto, hojeISO, sobraKg) {
+  const s = situacaoAberto(aberto, hojeISO);
+  const falta = (motivo) => ({ ca: null, iep: null, motivo });
+  if (s.dia < 21) return falta('Conversão a partir do dia 21');
+  if (sobraKg == null) return falta('Leia os três silos para ver a conversão');
+  const g = pesoHoje(aberto, s.idade);
+  const u = ultimoPeso(aberto);
+  if (!g) return falta('Anote um peso para ver a conversão');
+  // Peso velho demais levado até hoje erra muito: pede pesagem nova.
+  if (u.semana < 14 || (u.semana < 35 && s.idade - u.semana > 10)) return falta('Anote um peso mais novo para ver a conversão');
+  const consumo = entreguesKg(aberto) + (aberto.sobraInicial ?? 0) - sobraKg;
+  if (!(consumo > 0) || !s.vivas) return falta('Confira a ração entregue e os silos');
+  const ca = consumo / ((g / 1000) * s.vivas);
+  if (ca < 0.8 || ca > 2.5) return falta('A conta deu um número estranho: confira as notas e os silos');
+  const iep = (((100 - s.pct) * (g / 1000)) / (s.idade * ca)) * 100;
+  return { ca, iep, consumo, pesoHoje: g, semana: u.semana, semSobra: aberto.sobraInicial == null, motivo: null };
 }
 
 /** Este acerto é o do lote aberto? Mesmo aviário e carregado depois do alojamento (acertos antigos não contam). */
 export const fechaOAberto = (aberto, r) => Boolean(aberto) && r.aviarioId === aberto.aviarioId
   && Boolean(r.dataCarregamento) && diasEntre(aberto.dataAlojamento, r.dataCarregamento) >= 20
   && !(Math.abs(diasEntre(aberto.dataAlojamento, r.dataAlojamento)) > 10);
+
+/** O que o lote fechado guarda do que foi anotado durante ele. */
+export const anotacoesDoLote = (aberto) => ({
+  mortes: totalMortes(aberto),
+  porDia: aberto.mortes,
+  ...Object.fromEntries(['mortesAntes', 'antesAte', 'pesagens', 'entregas', 'racaoAntes', 'sobraInicial']
+    .filter((k) => aberto[k] != null).map((k) => [k, aberto[k]])),
+});
 
 /** O que não bate (ou só para conferir) entre o anotado e o acerto. */
 export function compararComAcerto(aberto, r) {

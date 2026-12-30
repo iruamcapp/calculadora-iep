@@ -57,7 +57,11 @@ export function juntar(atual, doArquivo) {
     naoExistem[meuId] = [...new Set([...(naoExistem[meuId] ?? []), ...numeros])].sort((a, b) => a - b);
   }
   const aberto = juntarAberto(atual.aberto, doArquivo.aberto, troca, atual.lotes);
-  return { estado: { ...atual, aviarios, lotes, naoExistem, aberto }, conflitos, novos, iguais };
+  // Silos: vale o que foi mexido por último (são os mesmos três nos dois).
+  const lidos = (s) => Boolean(s?.lista.some((x) => x.quando));
+  // Celular novo (silos nunca lidos) sempre recebe os do arquivo.
+  const maisNovo = doArquivo.silos && (!lidos(atual.silos) && lidos(doArquivo.silos) || !atual.silos || String(doArquivo.silos.atualizado ?? '') > String(atual.silos.atualizado ?? ''));
+  return { estado: { ...atual, aviarios, lotes, naoExistem, aberto, ...(maisNovo && { silos: doArquivo.silos }) }, conflitos, novos, iguais };
 }
 
 /**
@@ -68,7 +72,12 @@ function juntarAberto(meu, outro, troca, meusLotes) {
   if (!outro) return meu ?? null;
   const dele = { ...outro, aviarioId: troca.get(outro.aviarioId) ?? outro.aviarioId };
   const mesmo = (x) => x.aviarioId === dele.aviarioId && x.dataAlojamento === dele.dataAlojamento;
-  if (meu) return mesmo(meu) ? { ...meu, mortes: { ...dele.mortes, ...meu.mortes } } : meu;
+  if (meu) {
+    if (!mesmo(meu)) return meu;
+    const entregas = [...(meu.entregas ?? [])];
+    for (const e of dele.entregas ?? []) if (!entregas.some((x) => x.id === e.id)) entregas.push(e);
+    return { ...dele, ...meu, mortes: { ...dele.mortes, ...meu.mortes }, pesagens: { ...dele.pesagens, ...meu.pesagens }, entregas };
+  }
   const jaFinalizado = meusLotes.some((l) => l.aviarioId === dele.aviarioId && Math.abs(diasEntre(dele.dataAlojamento, l.dataAlojamento)) <= 10);
   return jaFinalizado ? null : dele;
 }
@@ -86,8 +95,6 @@ export function diasDesde(instanteISO, agora = new Date()) {
   return Math.max(0, Math.round((dia(agora) - dia(new Date(instanteISO))) / 86400000));
 }
 
-export function nomeArquivoBackup(data) {
-  const dois = (n) => String(n).padStart(2, '0');
-  // .txt porque o "compartilhar" do celular não aceita arquivo .json.
-  return `backup-porteira-${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}.txt`;
-}
+// Sempre o mesmo nome, para dar para achar (e depois vigiar) a cópia mais nova no Drive.
+// .txt porque o "compartilhar" do celular não aceita arquivo .json.
+export const NOME_BACKUP = 'Porteira backup.txt';

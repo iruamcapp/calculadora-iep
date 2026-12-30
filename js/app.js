@@ -1,12 +1,13 @@
 // Ponto de entrada: guarda o estado, salva a cada mudança e troca de aba.
 import { carregarComAviso, salvar, CHAVE } from './estado.js';
 import * as abaLotes from './ui/lotes.js';
+import * as abaSilos from './ui/silos.js';
 import * as abaEstatisticas from './ui/estatisticas.js';
 import * as abaCalculadora from './ui/calculadora.js';
 import * as abaConfiguracoes from './ui/configuracoes.js';
 import { restaurarImportacao } from './ui/importacao.js';
 
-const ABAS = { lotes: abaLotes, estatisticas: abaEstatisticas, calculadora: abaCalculadora, configuracoes: abaConfiguracoes };
+const ABAS = { lotes: abaLotes, silos: abaSilos, estatisticas: abaEstatisticas, calculadora: abaCalculadora, configuracoes: abaConfiguracoes };
 
 // Se o navegador bloquear o armazenamento (ex.: modo anônimo restrito), o app funciona só na memória.
 const storage = (() => {
@@ -21,11 +22,11 @@ const falha = document.getElementById('falha');
 function mostrarFalha(mensagem) { falha.textContent = mensagem; falha.hidden = !mensagem; }
 function gravar() {
   const ok = podeGravar && salvar(storage, estado);
-  mostrarFalha(ok ? '' : 'ATENÇÃO: não consegui salvar no celular. Libere espaço e mande uma cópia agora, em Configurações.');
+  mostrarFalha(ok ? '' : 'ATENÇÃO: não consegui salvar no celular. Libere espaço e mande uma cópia agora, em Ajustes.');
 }
 if (inicio.problema) {
   mostrarFalha('ATENÇÃO: não consegui ler os dados guardados. Eles não foram apagados. Avise quem cuida do app antes de continuar.');
-} else if (estado.lotes.length || estado.aberto) gravar(); // grava já na versão nova, se veio da antiga
+} else if (estado.lotes.length || estado.aberto || estado.silos) gravar(); // grava já na versão nova, se veio da antiga
 navigator.storage?.persist?.().catch(() => {});
 
 /** Relê o que está guardado: com o app instalado e o Chrome abertos juntos, um não apaga o do outro. */
@@ -56,6 +57,15 @@ const app = {
     clearTimeout(timerAviso);
     timerAviso = setTimeout(() => aviso.classList.remove('visivel'), 2600);
   },
+  /** Volta para a tela de onde veio (como o gesto de voltar); sem histórico, abre `aba`. */
+  voltar(aba, opcoes) {
+    if (history.state?.de) history.back(); else app.irPara(aba, opcoes);
+  },
+  /** Como irPara, mas a tela nova toma o lugar da atual (voltar não cai num formulário já concluído). */
+  trocar(aba, opcoes) {
+    substituir = true;
+    try { app.irPara(aba, opcoes); } finally { substituir = false; }
+  },
   /** Abre outra aba; as opções vão para a aba (ex.: { lancar: true } abre o formulário de lançamento). */
   irPara(aba, opcoes) {
     abaAtual = aba;
@@ -78,29 +88,32 @@ function desenhar(opcoes) {
 // ---------- Gesto de voltar do celular ----------
 // Cada tela nova vira um passo no histórico do navegador; voltar leva à tela anterior dentro do app
 // (aba anterior, ou da revisão/formulário para a lista de lotes). Só sai do app voltando da primeira tela.
-const lugarAtual = () => (abaAtual === 'lotes' ? `lotes:${abaLotes.subtela()}` : abaAtual);
+const COM_TELAS = { lotes: abaLotes, silos: abaSilos };
+const lugarAtual = () => (COM_TELAS[abaAtual] ? `${abaAtual}:${COM_TELAS[abaAtual].subtela()}` : abaAtual);
 let voltando = false;
+let substituir = false;
 function registrarLugar() {
   if (voltando) return;
   const lugar = lugarAtual();
   if (history.state?.lugar === lugar) return;
   const anterior = history.state?.lugar;
   // Ao terminar um formulário ou a revisão (salvar, cancelar), a lista toma o lugar deles: voltar não cai na tela já fechada.
-  const fechouSubtela = ['lotes:formulario', 'lotes:importacao', 'lotes:andamento'].includes(anterior) && lugar === 'lotes:lista';
-  if (anterior && !fechouSubtela) history.pushState({ lugar }, '');
-  else history.replaceState({ lugar }, '');
+  const fechouSubtela = (['lotes:formulario', 'lotes:importacao'].includes(anterior) || anterior?.startsWith('lotes:and-')) && lugar === 'lotes:lista';
+  if (anterior && !fechouSubtela && !substituir) history.pushState({ lugar, de: anterior }, '');
+  else history.replaceState({ ...history.state, lugar }, '');
 }
 window.addEventListener('popstate', (e) => {
   const destino = e.state?.lugar ?? 'lotes:lista';
   const [aba, sub] = destino.split(':');
   voltando = true;
   try {
-    if (aba === 'lotes' && !abaLotes.irParaSubtela(sub)) {
-      history.pushState({ lugar: lugarAtual() }, ''); // ficou onde estava
+    if (COM_TELAS[aba] && !COM_TELAS[aba].irParaSubtela(sub)) {
+      history.pushState({ lugar: lugarAtual(), de: destino }, ''); // ficou onde estava
       return;
     }
+    if (aba !== 'silos') abaSilos.irParaSubtela('lista'); // leitura largada não reaparece depois
     app.irPara(aba);
-    history.replaceState({ lugar: lugarAtual() }, '');
+    history.replaceState({ ...e.state, lugar: lugarAtual() }, '');
   } finally {
     voltando = false;
   }
@@ -110,14 +123,21 @@ window.addEventListener('storage', (e) => {
   if (e.key !== CHAVE) return;
   reler();
   // Não redesenha um formulário no meio da digitação.
-  if (lugarAtual() === 'lotes:lista' || lugarAtual() === 'estatisticas') desenhar();
+  if (['lotes:lista', 'lotes:and-lote', 'silos:lista', 'estatisticas'].includes(lugarAtual())) desenhar();
 });
 
 document.querySelectorAll('.abas button').forEach((botao) => {
-  botao.addEventListener('click', () => app.irPara(botao.dataset.aba));
+  botao.addEventListener('click', () => {
+    if (botao.dataset.aba === 'silos') abaSilos.irParaSubtela('lista'); // tocar na aba sempre mostra os três silos
+    app.irPara(botao.dataset.aba);
+  });
 });
 
 desenhar();
+// Voltando para o app (outro dia, outra hora), os dias e os níveis dos silos são recalculados.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && ['lotes:lista', 'lotes:and-lote', 'silos:lista'].includes(lugarAtual())) { reler(); desenhar(); }
+});
 // Se a página foi atualizada no meio de uma importação de acertos, volta para ela.
 restaurarImportacao(app).then((voltou) => { if (voltou) app.irPara('lotes'); });
 

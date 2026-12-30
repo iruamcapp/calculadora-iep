@@ -1,105 +1,292 @@
-// Lote em andamento, dentro da aba Lotes: cartão, iniciar, mortalidade por dia e finalizar.
+// Lote em andamento, dentro da aba Lotes: cartão, página do lote, iniciar, mortalidade, peso e finalizar.
 import { el, campo, confirmar, dataBR, formatarEnquantoDigita } from './comum.js';
-import { iniciarLote, encerrarAberto, registrarMortes, situacaoAberto } from '../andamento.js';
-import { lerValor } from '../lancamento.js';
-import { formatar } from '../numeros.js';
+import * as A from '../andamento.js';
+import * as R from '../racao.js';
+import { pesoIdeal, FONTES } from '../tabelas.js';
+import { lerValor, diasEntre } from '../lancamento.js';
+import { formatar, mascaraPeso } from '../numeros.js';
+import { previsao, contexto, linhaPrevisao } from './silos.js';
+import { hojeISO } from './hoje.js';
 
-let tela = null; // 'iniciar' | 'mortes' | 'finalizar'
+let tela = null; // 'lote' | 'iniciar' | 'mortes' | 'peso' | 'finalizar'
 export const telaAndamento = () => tela;
 export const fecharTelaAndamento = () => { tela = null; };
+export const abrirTelaAndamento = (qual) => { tela = qual; };
 
-export function hojeISO(agora = new Date()) {
-  const dois = (n) => String(n).padStart(2, '0');
-  return `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`;
+export const LINHAGENS = [['', '—'], ['COBB', 'Cobb'], ['ROSS', 'Ross'], ['HUBBARD', 'Hubbard'], ['OUTRA', 'Outra']];
+export const SEXOS = [['', '—'], ['MACHO', 'Macho'], ['FEMEA', 'Fêmea'], ['MISTO', 'Misto']];
+const nomeDe = (lista, v) => (v ? lista.find(([x]) => x === v)?.[1] : null) ?? '—';
+
+const ir = (app, qual) => () => { tela = qual; app.irPara('lotes'); };
+const voltarAoLote = (app) => () => app.voltar('lotes', { tela: app.estado.aberto ? 'lote' : null });
+const kgPeso = (g) => `${formatar(g / 1000, 3)} kg`;
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+/** Os três números grandes: dia do lote, aves vivas, ração dura. */
+function numerosGrandes(app, s, p) {
+  const d = p.diasTotal;
+  const lidos = R.todosLidos(p.silos);
+  const dura = !lidos ? '—' : d == null ? '90+' : d < 1 ? '<1' : String(Math.floor(d));
+  return el('div', { class: 'grandes' },
+    el('div', {}, el('strong', {}, String(s.dia)), el('span', {}, 'dia do lote')),
+    el('div', {}, el('strong', {}, formatar(s.vivas, 0)), el('span', {}, 'aves vivas')),
+    el('div', { class: lidos && d != null && d < 2 ? 'alerta' : '' }, el('strong', {}, dura),
+      el('span', {}, !lidos ? 'leia os silos' : dura === '1' ? 'dia de ração' : 'dias de ração')));
 }
 
 export function cartaoAndamento(app) {
   const { aberto, aviarios } = app.estado;
-  const abrir = (qual) => () => { tela = qual; app.irPara('lotes'); };
-  if (!aberto) return el('button', { type: 'button', class: 'largo iniciar-lote', onclick: abrir('iniciar') }, 'Iniciar novo lote');
-  const s = situacaoAberto(aberto, hojeISO());
+  if (!aberto) return el('button', { type: 'button', class: 'largo iniciar-lote', onclick: ir(app, 'iniciar') }, 'Iniciar novo lote');
+  const s = A.situacaoAberto(aberto, hojeISO());
   const nome = aviarios.find((a) => a.id === aberto.aviarioId)?.nome ?? '';
+  const p = previsao(app.estado);
   return el('section', { class: 'card andamento' },
     el('h2', {}, `Lote em andamento${aviarios.length > 1 ? `, ${nome}` : ''}`),
-    el('p', { class: 'dica' }, `Alojado em ${dataBR(aberto.dataAlojamento)}, ${formatar(aberto.pintos, 0)} aves. Hoje é o dia ${s.dia}.`),
-    el('p', { class: 'mortes' }, el('strong', {}, formatar(s.mortes, 0)), ` mortes anotadas (${formatar(s.pct, 2)} %)`),
-    s.pendentes.length ? el('p', { class: 'pendente' }, `${s.pendentes.length} ${s.pendentes.length === 1 ? 'dia pendente' : 'dias pendentes'}`) : null,
-    el('button', { type: 'button', class: 'primario largo', onclick: abrir('mortes') }, 'Anotar mortalidade'),
-    el('div', { class: 'botoes' },
-      el('button', { type: 'button', onclick: abrir('finalizar') }, 'Finalizar lote atual'),
-      el('button', { type: 'button', onclick: abrir('iniciar') }, 'Corrigir dados')));
+    numerosGrandes(app, s, p),
+    s.pendentes.length ? el('p', { class: 'pendente' }, plural(s.pendentes.length, 'dia sem mortalidade', 'dias sem mortalidade')) : null,
+    linhaPrevisao(p),
+    el('button', { type: 'button', class: 'primario largo', onclick: ir(app, 'lote') }, 'Abrir o lote'),
+    el('button', { type: 'button', class: 'largo', onclick: ir(app, 'mortes') }, 'Lançar mortalidade'));
 }
 
 /** `importar()` abre o seletor de acertos; `lancar()` abre o formulário para fechar o lote. */
 export function desenharAndamento(container, app, { importar, lancar }) {
-  const sair = () => { tela = null; app.irPara('lotes'); };
-  const topo = (titulo) => el('div', { class: 'topo' }, el('h1', {}, titulo),
-    el('button', { type: 'button', class: 'pequeno', onclick: sair }, 'Voltar'));
+  const topo = (titulo, voltar = voltarAoLote(app)) => el('div', { class: 'topo' }, el('h1', {}, titulo),
+    el('button', { type: 'button', class: 'pequeno', onclick: voltar }, 'Voltar'));
+  const sairDaPagina = () => app.voltar('lotes', { tela: null });
   const { aberto } = app.estado;
-  if (tela === 'iniciar') return desenharInicio(container, app, topo, sair);
-  if (!aberto) { sair(); return; }
-  if (tela === 'mortes') return desenharMortes(container, app, topo, sair);
+  if (tela === 'iniciar') return desenharInicio(container, app, topo);
+  if (!aberto) { tela = null; app.irPara('lotes'); return; }
+  if (tela === 'mortes') return desenharMortes(container, app, topo);
+  if (tela === 'peso') return desenharPeso(container, app, topo);
+  if (tela === 'finalizar') return desenharFinalizar(container, app, topo, { importar, lancar });
+  return desenharLote(container, app, topo, sairDaPagina);
+}
 
-  const s = situacaoAberto(aberto, hojeISO());
+function desenharLote(container, app, topo, sair) {
+  const { aberto, aviarios } = app.estado;
+  const s = A.situacaoAberto(aberto, hojeISO());
+  const p = previsao(app.estado);
+  const u = A.ultimoPeso(aberto);
+  const est = A.estimativas(aberto, hojeISO(), R.todosLidos(p.silos) ? p.totalKg : null);
+  const semPeso = A.pesagensPendentes(aberto, s.idade);
+  const nome = aviarios.find((a) => a.id === aberto.aviarioId)?.nome ?? '';
+  const irSilos = (qual) => () => app.irPara('silos', { tela: qual });
+
+  const dados = [
+    ['Data de alojamento', dataBR(aberto.dataAlojamento)],
+    ['Aves alojadas', formatar(aberto.pintos, 0)],
+    ['Linhagem e sexo', `${nomeDe(LINHAGENS, aberto.linhagem)}, ${nomeDe(SEXOS, aberto.sexo).toLowerCase()}`],
+    ['Mortalidade de hoje', s.mortesHoje == null ? 'não lançada' : formatar(s.mortesHoje, 0)],
+    ['Mortalidade total', `${formatar(s.mortes, 0)} (${formatar(s.pct, 2)} %)`],
+    ['Dias sem lançar', String(s.pendentes.length)],
+    ['Último peso médio', u ? `${kgPeso(u.g)} (dia ${u.semana})` : '—'],
+    ...(u?.ideal ? [[`Ideal da linhagem no dia ${u.semana}`, `${kgPeso(u.ideal)} (${formatar(u.pctIdeal, 0)} %)`]] : []),
+    ['Conversão estimada', est.ca ? formatar(est.ca, 2) : '—'],
+    ['IEP estimado', est.iep ? formatar(est.iep, 0) : '—'],
+  ];
+  const leituraVelha = R.silosDe(app.estado).lista.some((x) => !x.lidoEm || diasEntre(hojeISO(new Date(x.lidoEm)), hojeISO()) > 7);
+
+  container.replaceChildren(
+    topo(`Lote atual${aviarios.length > 1 ? `, ${nome}` : ''}`, sair),
+    numerosGrandes(app, s, p),
+    ...[
+      linhaPrevisao(p),
+      R.todosLidos(p.silos) && !p.silos.aberto ? el('p', { class: 'aviso-silo' }, 'Marque na aba Silos de qual estão comendo.') : null,
+      s.pendentes.length ? el('p', { class: 'pendente' }, `Mortalidade sem lançar: ${plural(s.pendentes.length, 'dia', 'dias')}.`) : null,
+      semPeso.length ? el('p', { class: 'pendente' }, `Peso pendente: ${semPeso.join(', ')} dias de idade.`) : null,
+      el('div', { class: 'acoes-lote' },
+        el('button', { type: 'button', class: 'primario', onclick: ir(app, 'mortes') }, 'Lançar mortalidade'),
+        el('button', { type: 'button', class: 'primario', onclick: ir(app, 'peso') }, 'Lançar peso'),
+        el('button', { type: 'button', onclick: irSilos('ler') }, 'Ler silos'),
+        el('button', { type: 'button', onclick: irSilos('chegou') }, 'Chegou ração')),
+      el('section', { class: 'card' },
+        el('dl', { class: 'dados' }, dados.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])),
+        el('p', { class: 'dica' }, est.motivo ? `${est.motivo}.` : `Estimativas: ${formatar(est.consumo, 0)} kg de ração consumida e peso de hoje calculado em ${kgPeso(est.pesoHoje)}, a partir da pesagem de ${est.semana} dias. O número oficial é o do acerto.`),
+        est.ca && est.semSobra ? el('p', { class: 'pendente' }, 'A sobra de ração de quando alojou não foi informada: se tinha, a conversão está parecendo melhor do que é.') : null,
+        leituraVelha && est.ca ? el('p', { class: 'pendente' }, 'Há silo sem leitura há mais de 7 dias.') : null,
+        FONTES[aberto.linhagem] ? el('p', { class: 'dica fonte' }, `Peso ideal: tabela ${FONTES[aberto.linhagem]}.`) : null),
+      el('button', { type: 'button', class: 'largo', onclick: ir(app, 'iniciar') }, 'Corrigir dados do lote'),
+      el('button', { type: 'button', class: 'largo finalizar', onclick: ir(app, 'finalizar') }, 'Finalizar lote'),
+    ].filter(Boolean));
+}
+
+function desenharFinalizar(container, app, topo, { importar, lancar }) {
+  const s = A.situacaoAberto(app.estado.aberto, hojeISO());
   container.replaceChildren(topo('Finalizar lote'),
     el('section', { class: 'card' },
       s.pendentes.length
-        ? el('p', { class: 'pendente', role: 'alert' }, `Atenção: ${s.pendentes.length} ${s.pendentes.length === 1 ? 'dia está' : 'dias estão'} sem mortalidade anotada. Dá para finalizar assim mesmo.`)
+        ? el('p', { class: 'pendente', role: 'alert' }, `Atenção: ${plural(s.pendentes.length, 'dia está', 'dias estão')} sem mortalidade anotada. Dá para finalizar assim mesmo.`)
         : null,
       el('p', {}, 'Mande o acerto da Aurora. O app compara com o que você anotou e põe o lote na lista. O acerto é o número oficial.'),
       el('button', { type: 'button', class: 'primario largo', onclick: importar }, 'Mandar o acerto'),
       el('button', { type: 'button', class: 'largo', onclick: lancar }, 'Digitar o acerto à mão'),
-      s.pendentes.length ? el('button', { type: 'button', class: 'largo', onclick: () => { tela = 'mortes'; app.irPara('lotes'); } }, 'Preencher os dias pendentes') : null));
+      s.pendentes.length ? el('button', { type: 'button', class: 'largo', onclick: ir(app, 'mortes') }, 'Preencher os dias pendentes') : null));
 }
 
-function desenharInicio(container, app, topo, sair) {
-  const { aberto, aviarios } = app.estado;
-  const data = el('input', { type: 'date', id: 'i-data', value: aberto?.dataAlojamento ?? hojeISO() });
-  const aves = el('input', {
-    type: 'text', id: 'i-aves', inputmode: 'numeric', autocomplete: 'off', placeholder: 'Ex.: 39.000',
-    value: aberto ? formatar(aberto.pintos, 0) : '', oninput: (e) => formatarEnquantoDigita(e.target, 0, e),
+/** Campo de peso em gramas, mostrado em kg: 187 → 0,187. */
+function campoPeso(id, gramas) {
+  const entrada = el('input', {
+    type: 'text', id, inputmode: 'numeric', autocomplete: 'off', placeholder: '0,000', value: mascaraPeso(gramas ? String(gramas) : ''),
+    oninput: (e) => { e.target.value = mascaraPeso(e.target.value); },
   });
-  const aviario = el('select', { id: 'i-aviario' }, aviarios.map((a) => el('option', { value: a.id, selected: a.id === aberto?.aviarioId }, a.nome)));
+  return { entrada, gramas: () => Number(entrada.value.replace(/\D/g, '')) || 0 };
+}
+const pesoAbsurdo = (semana, g, aberto) => {
+  const ref = pesoIdeal(aberto.linhagem || 'COBB', aberto.sexo, semana) ?? pesoIdeal('COBB', aberto.sexo, semana);
+  return g > 0 && (g < ref * 0.5 || g > ref * 1.5);
+};
+const confirmarPesos = (valores, aberto) => {
+  const ruins = Object.entries(valores).filter(([w, g]) => pesoAbsurdo(Number(w), g, aberto));
+  return !ruins.length || confirmar(`${ruins.map(([w, g]) => `Dia ${w}: ${kgPeso(g)} está muito fora do esperado.`).join('\n')}\n\nSalvar assim mesmo?`);
+};
+
+function desenharPeso(container, app, topo) {
+  const { aberto } = app.estado;
+  const s = A.situacaoAberto(aberto, hojeISO());
+  const campos = A.SEMANAS.map((semana) => [semana, campoPeso(`p-${semana}`, aberto.pesagens?.[semana]?.g)]);
+  container.replaceChildren(topo('Peso médio'),
+    el('p', { class: 'dica' }, 'Peso médio de uma ave, em kg. Semana sem peso fica pendente. O peso final vem do acerto.'),
+    el('ul', { class: 'dias' }, campos.map(([semana, c]) => {
+      const ideal = pesoIdeal(aberto.linhagem, aberto.sexo, semana);
+      const chegou = s.idade >= semana;
+      c.entrada.disabled = !chegou && !aberto.pesagens?.[semana];
+      return el('li', {}, el('label', { for: c.entrada.id }, `${semana} dias`,
+        el('span', { class: 'opcional bloco' }, !chegou ? 'ainda não chegou' : ideal ? `ideal ${kgPeso(ideal)}` : 'sem tabela da linhagem')), c.entrada);
+    })),
+    el('div', { class: 'salvar-fixo' }, el('button', {
+      type: 'button', class: 'primario largo',
+      onclick: () => {
+        const valores = Object.fromEntries(campos.filter(([, c]) => !c.entrada.disabled).map(([w, c]) => [w, c.gramas()]));
+        if (!confirmarPesos(valores, aberto)) return;
+        app.alterar((e) => A.registrarPesos(e, valores, hojeISO()), false);
+        app.avisar('Peso salvo.');
+        voltarAoLote(app)();
+      },
+    }, 'Salvar')));
+}
+
+function desenharInicio(container, app, topo) {
+  const { aberto, aviarios } = app.estado;
+  const sair = () => app.voltar('lotes', { tela: aberto ? 'lote' : null });
+  const data = el('input', { type: 'date', id: 'i-data', max: hojeISO(), value: aberto?.dataAlojamento ?? hojeISO() });
+  const inteiro = (id, valor, exemplo) => el('input', {
+    type: 'text', id, inputmode: 'numeric', autocomplete: 'off', placeholder: exemplo,
+    value: valor != null ? formatar(valor, 0) : '', oninput: (e) => formatarEnquantoDigita(e.target, 0, e),
+  });
+  const aves = inteiro('i-aves', aberto?.pintos, 'Ex.: 39.000');
+  const lista = (id, opcoes, atual) => el('select', { id }, opcoes.map(([v, r]) => el('option', { value: v, selected: v === (atual ?? '') }, r)));
+  const aviario = lista('i-aviario', aviarios.map((a) => [a.id, a.nome]), aberto?.aviarioId ?? aviarios[0].id);
+  const linhagem = lista('i-linhagem', LINHAGENS, aberto?.linhagem);
+  const sexo = lista('i-sexo', SEXOS, aberto?.sexo);
+
+  const andamento = el('input', { type: 'checkbox', id: 'i-andamento', onchange: (e) => { extras.hidden = !e.target.checked; botao.textContent = e.target.checked ? 'Iniciar e ler os silos' : 'Iniciar lote'; } });
+  const mortes = inteiro('i-mortes', null, 'Ex.: 850');
+  const racao = inteiro('i-racao', null, 'Ex.: 72.000');
+  const sobra = inteiro('i-sobra', null, '0');
+  const pesos = A.SEMANAS.map((w) => [w, campoPeso(`i-peso-${w}`)]);
+  const extras = el('div', { hidden: true },
+    campo('Mortalidade até hoje (total)', mortes),
+    campo('Ração já entregue neste lote (kg)', racao, { dica: 'Some as notas. Depois, lance só as que chegarem de agora em diante.' }),
+    campo('Sobra nos silos quando alojou (kg)', sobra, { opcional: true, dica: 'Ração do lote anterior. Se não sabe, deixe em branco.' }),
+    el('fieldset', { class: 'conflito' }, el('legend', {}, 'Pesagens que já tem (kg)'),
+      el('div', { class: 'grade' }, pesos.map(([w, c]) => campo(`Dia ${w}`, c.entrada)))));
   const erro = el('p', { class: 'erro', role: 'alert' });
-  container.replaceChildren(topo(aberto ? 'Corrigir dados do lote' : 'Iniciar novo lote'),
+  const totais = aberto ? [
+    ['mortesAntes', 'Mortalidade somada ao começar a usar', aberto.mortesAntes],
+    ['racaoAntes', 'Ração já entregue ao começar a usar (kg)', aberto.racaoAntes],
+    ['sobraInicial', 'Sobra nos silos quando alojou (kg)', aberto.sobraInicial],
+  ].filter(([k]) => k === 'sobraInicial' || aberto[k] != null).map(([k, rotulo, v]) => [k, rotulo, inteiro(`i-${k}`, v, '')]) : [];
+  const entregas = (aberto?.entregas ?? []).map((x) => el('li', {},
+    el('span', {}, `${dataBR(x.data)}: ${formatar(x.kg, 0)} kg`),
+    el('button', {
+      type: 'button', class: 'pequeno perigo',
+      onclick: () => {
+        if (!confirmar(`Apagar a entrega de ${formatar(x.kg, 0)} kg deste lote? Depois leia os silos para acertar o nível.`)) return;
+        app.alterar((e) => A.apagarEntrega(e, x.id));
+      },
+    }, 'Apagar')));
+
+  const botao = el('button', {
+    type: 'button', class: 'primario largo',
+    onclick: () => {
+      const pintos = lerValor(aves.value);
+      if (!data.value || data.value > hojeISO()) { erro.textContent = 'Escolha a data do alojamento (não pode ser no futuro).'; return; }
+      if (!(Number.isInteger(pintos) && pintos > 0)) { erro.textContent = 'Digite quantas aves foram alojadas.'; return; }
+      const dados = { aviarioId: aviario.value, dataAlojamento: data.value, pintos, linhagem: linhagem.value, sexo: sexo.value };
+      const emAndamento = !aberto && andamento.checked;
+      let valores = {};
+      if (emAndamento) {
+        const total = lerValor(mortes.value);
+        if (!(Number.isInteger(total) && total >= 0 && total < pintos)) { erro.textContent = 'Digite a mortalidade até hoje (0 se não teve).'; return; }
+        const entregue = lerValor(racao.value);
+        if (!(entregue > 0)) { erro.textContent = 'Digite quantos kg de ração já chegaram neste lote.'; return; }
+        const { idade } = A.situacaoAberto({ ...dados, mortes: {} }, hojeISO());
+        valores = Object.fromEntries(pesos.map(([w, c]) => [w, c.gramas()]).filter(([w, g]) => g > 0 && w <= idade));
+        if (!confirmarPesos(valores, dados)) return;
+        Object.assign(dados, { mortesAntes: total, antesAte: hojeISO(), racaoAntes: entregue });
+        if (sobra.value.trim()) dados.sobraInicial = lerValor(sobra.value) || 0;
+      }
+      for (const [k, , entrada] of totais) dados[k] = entrada.value.trim() ? lerValor(entrada.value) : undefined;
+      app.alterar((e) => {
+        let novo = e;
+        if (!aberto) {
+          // O consumo passa a contar agora; a sobra do lote anterior entra na conta deste.
+          const agora = new Date();
+          const silos = R.consolidar(R.silosDe(e), { aberto: null }, agora);
+          if (!emAndamento && silos.lista.some((x) => x.quando)) dados.sobraInicial = Math.round(R.totalKg(silos));
+          if (e.silos) novo = { ...e, silos: { ...silos, desfazer: null } };
+        }
+        return A.registrarPesos(A.iniciarLote(novo, dados), valores, hojeISO());
+      }, false);
+      if (emAndamento) { tela = 'lote'; app.trocar('lotes'); app.irPara('silos', { tela: 'ler' }); app.avisar('Agora leia os três silos e marque de qual estão comendo.'); return; }
+      if (aberto) { sair(); return; }
+      tela = 'lote';
+      app.trocar('lotes');
+    },
+  }, aberto ? 'Salvar' : 'Iniciar lote');
+
+  container.replaceChildren(topo(aberto ? 'Corrigir dados do lote' : 'Iniciar novo lote', sair),
     el('section', { class: 'card' },
-      campo('Data do alojamento', data), campo('Aves alojadas', aves), campo('Aviário', aviario), erro,
-      el('button', {
-        type: 'button', class: 'primario largo',
-        onclick: () => {
-          const pintos = lerValor(aves.value);
-          if (!data.value || data.value > hojeISO()) { erro.textContent = 'Escolha a data do alojamento (não pode ser no futuro).'; return; }
-          if (!(Number.isInteger(pintos) && pintos > 0)) { erro.textContent = 'Digite quantas aves foram alojadas.'; return; }
-          app.alterar((e) => iniciarLote(e, { aviarioId: aviario.value, dataAlojamento: data.value, pintos }), false);
-          sair();
-        },
-      }, aberto ? 'Salvar' : 'Iniciar lote'),
+      campo('Data do alojamento', data), campo('Aves alojadas', aves),
+      el('div', { class: 'grade' }, campo('Linhagem', linhagem), campo('Sexo', sexo)),
+      campo('Aviário', aviario),
+      aberto ? null : el('label', { class: 'opcao', for: 'i-andamento' }, andamento, el('span', {}, 'Lote já em andamento (começar a usar no meio)')),
+      aberto ? null : extras,
+      totais.map(([, rotulo, entrada]) => campo(rotulo, entrada)),
+      entregas.length ? [el('h2', {}, 'Entregas lançadas'), el('ul', { class: 'fila' }, entregas)] : null,
+      erro, botao,
       aberto ? el('button', {
         type: 'button', class: 'largo perigo',
         onclick: () => {
-          if (!confirmar('Cancelar o lote em andamento? A mortalidade anotada será apagada.')) return;
-          app.alterar(encerrarAberto, false);
-          sair();
+          if (!confirmar('Cancelar o lote em andamento? Mortalidade, pesos e entregas anotados serão apagados.')) return;
+          app.alterar((e) => A.encerrarAberto(e.silos ? { ...e, silos: R.fecharConsumo(e.silos, contexto(e), new Date(), new Date()) } : e), false);
+          tela = null;
+          app.irPara('lotes');
         },
       }, 'Cancelar este lote') : null));
 }
 
-function desenharMortes(container, app, topo, sair) {
-  const s = situacaoAberto(app.estado.aberto, hojeISO());
+function desenharMortes(container, app, topo) {
+  const { aberto } = app.estado;
+  const s = A.situacaoAberto(aberto, hojeISO());
   const mudados = {};
   const linhas = [...s.dias].reverse().map((d) => {
+    const jaSomado = d.data === aberto.antesAte;
     const entrada = el('input', {
-      type: 'text', id: `m-${d.data}`, inputmode: 'numeric', autocomplete: 'off', placeholder: 'pendente',
+      type: 'text', id: `m-${d.data}`, inputmode: 'numeric', autocomplete: 'off', placeholder: jaSomado ? 'a mais' : 'pendente',
       value: d.mortes == null ? '' : String(d.mortes),
       oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, ''); mudados[d.data] = e.target.value; },
     });
-    return el('li', {}, el('label', { for: entrada.id }, `Dia ${d.dia}`, el('span', { class: 'opcional' }, ` ${dataBR(d.data).slice(0, 5)}`)), entrada);
+    return el('li', {}, el('label', { for: entrada.id }, `Dia ${d.dia}`, el('span', { class: 'opcional' }, ` ${dataBR(d.data).slice(0, 5)}`),
+      jaSomado ? el('span', { class: 'opcional bloco' }, 'só as que não entraram no total') : null), entrada);
   });
   container.replaceChildren(topo('Mortalidade'),
     el('p', { class: 'dica' }, 'Anote um dia ou vários. Dia em branco fica pendente e dá para preencher depois. Sem mortes, digite 0.'),
+    aberto.mortesAntes != null ? el('p', { class: 'dica' }, `Total anotado até ${dataBR(aberto.antesAte)}: ${formatar(aberto.mortesAntes, 0)}.`) : '',
     el('ul', { class: 'dias' }, linhas),
     el('div', { class: 'salvar-fixo' }, el('button', {
       type: 'button', class: 'primario largo',
-      onclick: () => { app.alterar((e) => registrarMortes(e, mudados), false); app.avisar('Mortalidade salva.'); sair(); },
+      onclick: () => { app.alterar((e) => A.registrarMortes(e, mudados), false); app.avisar('Mortalidade salva.'); voltarAoLote(app)(); },
     }, 'Salvar')));
 }

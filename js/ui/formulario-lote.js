@@ -3,7 +3,10 @@ import { el, campo, confirmar, revelar, mostrarErro, formatarEnquantoDigita } fr
 import {
   idadeSugerida, validarRascunho, avisosRascunho, rascunhoParaLote, previaRascunho, numerosForaDoNormal,
 } from '../lancamento.js';
-import { fechaOAberto, compararComAcerto, totalMortes } from '../andamento.js';
+import { fechaOAberto, compararComAcerto, anotacoesDoLote } from '../andamento.js';
+import { fecharConsumo } from '../racao.js';
+import { LINHAGENS, SEXOS } from './andamento.js';
+import { contexto } from './silos.js';
 import { oferecerCopia } from './copia.js';
 import { salvarLote, acharDuplicado, excluirLote, novoId } from '../estado.js';
 import { formatar, mascaraPeso } from '../numeros.js';
@@ -70,8 +73,8 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     campo('Índice eficiência da Aurora', entrada('iepAurora', { inputmode: 'decimal', placeholder: 'Ex.: 530' }),
       { dica: 'Se preencher, é este que vale nas estatísticas.', erro: 'iepAurora' }),
     el('div', { class: 'grade' },
-      campo('Linhagem', opcoes('linhagem', [['', '—'], ['COBB', 'Cobb'], ['ROSS', 'Ross'], ['HUBBARD', 'Hubbard'], ['OUTRA', 'Outra']])),
-      campo('Sexo', opcoes('sexo', [['', '—'], ['MACHO', 'Macho'], ['FEMEA', 'Fêmea'], ['MISTO', 'Misto']]))),
+      campo('Linhagem', opcoes('linhagem', LINHAGENS)),
+      campo('Sexo', opcoes('sexo', SEXOS))),
     el('div', { class: 'grade' }, EXTRAS.map(([nome, rotulo, modo]) => campo(rotulo, entrada(nome, { inputmode: modo, ...(nome === 'pesoBrutoKg' ? { oninput: milhar(nome, 2) } : {}) }), { erro: nome }))),
     campo('Observações', el('textarea', { id: 'f-observacoes', rows: 3, oninput: (e) => mudar('observacoes', e.target.value) }, r.observacoes)),
   );
@@ -198,12 +201,20 @@ export function desenharFormulario(container, app, { rascunho: r, loteId, aoMuda
     if (importacao?.aviarioLido) lote.aviarioAcerto = importacao.aviarioLido;
     const fecha = fechando();
     if (fecha) {
-      lote.anotado = { mortes: totalMortes(estado.aberto), porDia: estado.aberto.mortes };
+      lote.anotado = anotacoesDoLote(estado.aberto);
+      // Linhagem e sexo informados ao iniciar o lote vão para o acerto, se ele não disser outra coisa.
+      for (const k of ['linhagem', 'sexo']) lote.extras[k] ||= estado.aberto[k] ?? '';
       if (!importacao) lote.origem = 'manual';
     }
     app.alterar((e) => {
       let s = salvarLote(repetido && loteId ? excluirLote(e, loteId) : e, lote);
-      if (fecha) s = { ...s, aberto: null };
+      if (fecha) {
+        if (s.silos) {
+          const [a, m, d] = lote.dataCarregamento.split('-').map(Number);
+          s = { ...s, silos: fecharConsumo(s.silos, contexto(e), new Date(a, m - 1, d, 12), new Date()) };
+        }
+        s = { ...s, aberto: null };
+      }
       if (defeituoso) s = { ...s, defeituosos: (s.defeituosos ?? []).filter((d) => JSON.stringify(d) !== JSON.stringify(defeituoso)) };
       return s;
     }, false);

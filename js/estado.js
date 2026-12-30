@@ -2,6 +2,7 @@
 // Todas as funções devolvem um novo objeto, sem alterar o recebido.
 import { lerNumero } from './numeros.js';
 import { LIMITES_PADRAO, validarLimites } from './classificacao.js';
+import { ehSilosValido } from './racao.js';
 
 // A chave continua a mesma da versão 1, para achar e migrar os dados antigos do celular.
 export const CHAVE = 'iep-app-v1';
@@ -51,17 +52,25 @@ export function ehEstadoValido(obj) {
     && validarLimites(obj.limites) === ''
     && ehObjeto(obj.prefs) && ['aviarioLotes', 'aviarioEstat', 'anoEstat'].every((k) => ehTexto(obj.prefs[k]))
     && (obj.defeituosos === undefined || Array.isArray(obj.defeituosos))
-    && (obj.aberto === undefined || obj.aberto === null || ehAbertoValido(obj.aberto));
+    && (obj.aberto === undefined || obj.aberto === null || ehAbertoValido(obj.aberto))
+    && (obj.silos === undefined || ehSilosValido(obj.silos));
 }
 
 const ehAbertoValido = (a) => ehObjeto(a) && ehTexto(a.aviarioId) && ehTexto(a.dataAlojamento)
-  && positivo(a.pintos) && ehObjeto(a.mortes);
+  && positivo(a.pintos) && ehObjeto(a.mortes)
+  && (a.pesagens === undefined || ehObjeto(a.pesagens))
+  && (a.entregas === undefined || (Array.isArray(a.entregas) && a.entregas.every((e) => ehObjeto(e) && positivo(e.kg))))
+  && ['mortesAntes', 'racaoAntes', 'sobraInicial'].every((k) => a[k] === undefined || (Number.isFinite(a[k]) && a[k] >= 0));
 
 /** Separa os lotes com defeito (guardados à parte, sem apagar) para os outros continuarem aparecendo. */
 export function separarDefeituosos(obj) {
   if (!ehObjeto(obj) || !Array.isArray(obj.lotes)) return obj;
   // Lote em andamento estragado também vai para o lado, sem levar a lista junto.
   if (obj.aberto && !ehAbertoValido(obj.aberto)) obj = { ...obj, aberto: null, abertoComDefeito: obj.aberto };
+  if (obj.silos !== undefined && !ehSilosValido(obj.silos)) {
+    const { silos, ...resto } = obj;
+    obj = { ...resto, silosComDefeito: silos };
+  }
   const ruins = obj.lotes.filter((l) => !ehLoteValido(l));
   if (!ruins.length) return obj;
   return { ...obj, lotes: obj.lotes.filter(ehLoteValido), defeituosos: [...(obj.defeituosos ?? []), ...ruins] };
@@ -162,8 +171,8 @@ export function excluirAviario(estado, id) {
   const restantes = estado.aviarios.filter((a) => a.id !== id);
   // Ao excluir o último aviário: recomeça com "Aviário 1", mantendo os limites escolhidos.
   if (restantes.length === 0) {
-    const { defeituosos, ultimoBackup } = estado;
-    return { ...estadoInicial(), limites: estado.limites, ...(defeituosos && { defeituosos }), ...(ultimoBackup && { ultimoBackup }) };
+    const { defeituosos, ultimoBackup, silos } = estado;
+    return { ...estadoInicial(), limites: estado.limites, ...(defeituosos && { defeituosos }), ...(ultimoBackup && { ultimoBackup }), ...(silos && { silos }) };
   }
   const { [id]: _removido, ...naoExistem } = estado.naoExistem;
   const semEle = (v) => (v === id ? 'todos' : v);

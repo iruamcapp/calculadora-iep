@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exportarBackup, lerBackup, nomeArquivoBackup } from '../js/backup.js';
+import { exportarBackup, lerBackup, NOME_BACKUP } from '../js/backup.js';
 import { estadoInicial, salvarLote } from '../js/estado.js';
 import { rascunhoParaLote } from '../js/lancamento.js';
 import { rascunhoExemplo, estadoV1Exemplo } from './dados.js';
@@ -32,6 +32,6 @@ test('arquivo inválido é recusado com mensagem clara', () => {
   }
 });
 
-test('nome do arquivo leva a data', () => {
-  assert.equal(nomeArquivoBackup(new Date(2026, 10, 11)), 'backup-porteira-2026-11-11.txt');
+test('nome do arquivo é sempre o mesmo', () => {
+  assert.equal(NOME_BACKUP, 'Porteira backup.txt');
 });
